@@ -5,10 +5,22 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/zhouyg1992/agybar/internal/theme"
+	"github.com/smallnest/agybar/internal/theme"
 )
 
-const ansiReset = "\x1b[0m"
+const (
+	ansiReset   = "\x1b[0m"
+	ansiBoldOn  = "\x1b[1m"
+	ansiBoldOff = "\x1b[22m"
+)
+
+func ansiBg(c theme.RGB) string {
+	return fmt.Sprintf("\x1b[48;2;%d;%d;%dm", c.R, c.G, c.B)
+}
+
+func ansiFg(c theme.RGB) string {
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", c.R, c.G, c.B)
+}
 
 func fg(c theme.RGB, s string) string {
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s%s", c.R, c.G, c.B, s, ansiReset)
@@ -20,14 +32,6 @@ func fgBold(c theme.RGB, s string) string {
 
 func bgFg(bg, fgCol theme.RGB, s string) string {
 	return fmt.Sprintf("\x1b[48;2;%d;%d;%d;38;2;%d;%d;%dm%s%s", bg.R, bg.G, bg.B, fgCol.R, fgCol.G, fgCol.B, s, ansiReset)
-}
-
-// pill wraps inner text in a rounded Nerd Font capsule with a colored background.
-func pill(bg, fgCol theme.RGB, inner string) string {
-	leftCap := fg(bg, "\ue0b6")  // 
-	rightCap := fg(bg, "\ue0b4") // 
-	body := fmt.Sprintf("\x1b[48;2;%d;%d;%d;38;2;%d;%d;%dm %s %s", bg.R, bg.G, bg.B, fgCol.R, fgCol.G, fgCol.B, inner, ansiReset)
-	return leftCap + body + rightCap
 }
 
 // lerpRGB linearly interpolates between two RGB colors for t in [0, 1].
@@ -69,6 +73,70 @@ func stripANSI(s string) string {
 
 // visibleLen estimates terminal column width of a styled string.
 func visibleLen(s string) int {
-	plain := stripANSI(s)
-	return utf8.RuneCountInString(plain)
+	return utf8.RuneCountInString(stripANSI(s))
+}
+
+// truncateANSI truncates a styled string to at most maxWidth visible runes,
+// preserving CSI sequences and appending an ellipsis + reset when truncated.
+func truncateANSI(s string, maxWidth int) string {
+	if maxWidth <= 0 {
+		return ""
+	}
+	if visibleLen(s) <= maxWidth {
+		return s
+	}
+	var b strings.Builder
+	vis := 0
+	limit := maxWidth - 1
+	for i := 0; i < len(s); {
+		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
+			j := i + 2
+			for j < len(s) {
+				if (s[j] >= 'A' && s[j] <= 'Z') || (s[j] >= 'a' && s[j] <= 'z') {
+					j++
+					break
+				}
+				j++
+			}
+			b.WriteString(s[i:j])
+			i = j
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if vis >= limit {
+			b.WriteRune('…')
+			b.WriteString(ansiReset)
+			return b.String()
+		}
+		b.WriteRune(r)
+		vis++
+		i += size
+	}
+	return b.String()
+}
+
+// padRight pads s on the right with spaces to reach width visible columns.
+func padRight(s string, width int) string {
+	v := visibleLen(s)
+	if v >= width {
+		return s
+	}
+	return s + strings.Repeat(" ", width-v)
+}
+
+// spreadTwo aligns left and right strings on opposite ends of a line of totalWidth columns.
+func spreadTwo(left, right string, totalWidth int) string {
+	if right == "" {
+		return left
+	}
+	if left == "" {
+		return right
+	}
+	leftW := visibleLen(left)
+	rightW := visibleLen(right)
+	gap := totalWidth - leftW - rightW
+	if gap < 2 {
+		return left + "  " + right
+	}
+	return left + strings.Repeat(" ", gap) + right
 }

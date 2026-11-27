@@ -7,192 +7,275 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/zhouyg1992/agybar/internal/config"
-	"github.com/zhouyg1992/agybar/internal/schema"
-	"github.com/zhouyg1992/agybar/internal/theme"
+	"github.com/smallnest/agybar/internal/config"
+	"github.com/smallnest/agybar/internal/schema"
+	"github.com/smallnest/agybar/internal/theme"
 )
+
+type segment struct {
+	text  string
+	color theme.SegmentColor
+}
 
 // Render turns an agy statusLine payload into a styled multi-line or single-line string.
 func Render(p *schema.Payload, cfg config.Config) string {
 	if p == nil {
 		p = &schema.Payload{}
 	}
-	pal := theme.Get(cfg.Theme)
+	th := resolveTheme(cfg)
+	sym := symbolsFor(cfg.Charset)
 	compact := !cfg.ShowSecond || (p.TerminalWidth > 0 && p.TerminalWidth < cfg.CompactAt)
 
-	if strings.EqualFold(cfg.Style, "pill") {
-		return renderPill(p, cfg, pal, compact)
-	}
-	return renderMinimal(p, cfg, pal, compact)
-}
-
-func renderMinimal(p *schema.Payload, cfg config.Config, pal theme.Palette, compact bool) string {
-	sep := " " + fg(pal.Muted, "│") + " "
-
-	// --- Line 1: Model + Context Bar + Tokens + Quota ---
-	var line1 []string
-
-	if m := formatModel(p, pal, false); m != "" {
-		line1 = append(line1, m)
+	style, ok := config.NormalizeStyle(cfg.Style)
+	if !ok {
+		style = "minimal"
 	}
 
-	barWidth := 10
+	if style == "tui" {
+		return renderTUI(p, cfg, th, sym, compact)
+	}
+
+	padding := cfg.EffectivePadding()
 	if compact {
-		barWidth = 6
-	}
-	if ctxSeg := formatContext(p, cfg, pal, barWidth, compact); ctxSeg != "" {
-		line1 = append(line1, ctxSeg)
-	}
-
-	if cfg.ShowTokens && !compact {
-		if tok := formatTokens(p, pal); tok != "" {
-			line1 = append(line1, tok)
+		segs := buildCompactSegments(p, cfg, th, sym)
+		if len(segs) == 0 {
+			return " "
 		}
+		return renderSegments(segs, style, padding, sym)
 	}
 
-	if cfg.ShowQuota {
-		maxBuckets := 2
-		if compact {
-			maxBuckets = 1
-		}
-		if q := formatQuota(p, pal, maxBuckets, compact); q != "" {
-			line1 = append(line1, q)
-		}
-	}
+	line1 := buildLine1Segments(p, cfg, th, sym)
+	line2 := buildLine2Segments(p, cfg, th, sym)
 
-	if compact {
-		if st := formatState(p.AgentState, pal, true); st != "" {
-			line1 = append(line1, st)
-		}
-		return " " + strings.Join(line1, sep)
+	if len(line1) == 0 && len(line2) == 0 {
+		return " "
 	}
-
-	// --- Line 2: State + VCS + Workspace + Subagents/Tasks/Sandbox ---
-	var line2 []string
-
-	if st := formatState(p.AgentState, pal, false); st != "" {
-		line2 = append(line2, st)
+	if len(line1) == 0 {
+		return renderSegments(line2, style, padding, sym)
 	}
-	if vcs := formatVCS(p, pal); vcs != "" {
-		line2 = append(line2, vcs)
-	}
-	if dir := formatDir(p, pal); dir != "" {
-		line2 = append(line2, dir)
-	}
-	if sub := formatSubagents(p, pal); sub != "" {
-		line2 = append(line2, sub)
-	}
-	if p.TaskCount > 0 {
-		line2 = append(line2, fg(pal.Cyan, fmt.Sprintf("⏳ %d", p.TaskCount)))
-	}
-	if p.ArtifactCount > 0 {
-		line2 = append(line2, fg(pal.Subtext, fmt.Sprintf("◈ %d", p.ArtifactCount)))
-	}
-	if p.Sandbox != nil && p.Sandbox.Enabled {
-		line2 = append(line2, fg(pal.Muted, "⊘ sandbox"))
-	}
-
-	out1 := " " + strings.Join(line1, sep)
+	out1 := renderSegments(line1, style, padding, sym)
 	if len(line2) == 0 {
 		return out1
 	}
-	out2 := " " + strings.Join(line2, sep)
-	return out1 + "\n" + out2
+	return out1 + "\n" + renderSegments(line2, style, padding, sym)
 }
 
-func renderPill(p *schema.Payload, cfg config.Config, pal theme.Palette, compact bool) string {
-	// --- Line 1 pills ---
-	var line1 []string
-
-	if name := p.DisplayModelName(); name != "" {
-		label := "✦ " + name
-		if p.Model != nil && p.Model.Effort != "" && !modelIncludesEffort(name, p.Model.Effort) {
-			label += " · " + shortEffort(p.Model.Effort)
-		}
-		line1 = append(line1, pill(pal.SurfaceHi, pal.Accent, label))
+func resolveTheme(cfg config.Config) theme.Theme {
+	baseName := cfg.Theme
+	if strings.EqualFold(strings.TrimSpace(baseName), "custom") {
+		baseName = "dark"
 	}
-
-	if pct, ok := p.ContextWindow.EffectiveUsedPct(); ok {
-		barWidth := 8
-		if compact {
-			barWidth = 5
-		}
-		bar := ProgressBar(pct, barWidth, cfg.BarStyle, pal)
-		pctCol := pal.UsageColor(pct)
-		txt := fmt.Sprintf("%s %s", bar, fgBold(pctCol, fmt.Sprintf("%.0f%%", pct)))
-		if !compact && p.ContextWindow != nil && p.ContextWindow.ContextWindowSize > 0 {
-			used := p.ContextWindow.TotalInputTokens + p.ContextWindow.TotalOutputTokens
-			if used > 0 {
-				txt += " " + fg(pal.Subtext, fmt.Sprintf("(%s/%s)", formatCount(used), formatCount(p.ContextWindow.ContextWindowSize)))
+	th := theme.Get(baseName)
+	if len(cfg.Colors) > 0 {
+		overrides := make(map[string]theme.SegmentOverride, len(cfg.Colors))
+		for k, v := range cfg.Colors {
+			overrides[k] = theme.SegmentOverride{
+				Bg:   v.Bg,
+				Fg:   v.Fg,
+				Bold: v.Bold,
 			}
 		}
-		if pct >= 90 {
-			txt += " " + fgBold(pal.Crit, "→ /compact")
-		}
-		line1 = append(line1, txt)
+		th = theme.ApplyOverrides(th, overrides)
 	}
-
-	if cfg.ShowTokens && !compact {
-		if tok := formatTokens(p, pal); tok != "" {
-			line1 = append(line1, pill(pal.Surface, pal.Subtext, stripANSI(tok)))
-		}
-	}
-
-	if cfg.ShowQuota {
-		maxBuckets := 2
-		if compact {
-			maxBuckets = 1
-		}
-		if q := formatQuota(p, pal, maxBuckets, compact); q != "" {
-			line1 = append(line1, q)
-		}
-	}
-
-	if compact {
-		if st := formatState(p.AgentState, pal, true); st != "" {
-			line1 = append(line1, st)
-		}
-		return " " + strings.Join(line1, " ")
-	}
-
-	// --- Line 2 pills ---
-	var line2 []string
-	if st := formatState(p.AgentState, pal, false); st != "" {
-		line2 = append(line2, st)
-	}
-	if p.VCS != nil && p.VCS.Branch != "" {
-		br := "⎇ " + p.VCS.Branch
-		if p.VCS.Dirty {
-			br += "*"
-		}
-		line2 = append(line2, pill(pal.Surface, pal.Accent2, br))
-	}
-	if dir := formatDir(p, pal); dir != "" {
-		line2 = append(line2, dir)
-	}
-	if sub := formatSubagents(p, pal); sub != "" {
-		line2 = append(line2, sub)
-	}
-	if p.TaskCount > 0 {
-		line2 = append(line2, pill(pal.Surface, pal.Cyan, fmt.Sprintf("⏳ %d", p.TaskCount)))
-	}
-
-	out1 := " " + strings.Join(line1, " ")
-	if len(line2) == 0 {
-		return out1
-	}
-	out2 := " " + strings.Join(line2, " ")
-	return out1 + "\n" + out2
+	return th
 }
 
-func formatModel(p *schema.Payload, pal theme.Palette, compact bool) string {
+func buildLine1Segments(p *schema.Payload, cfg config.Config, th theme.Theme, sym symbolSet) []segment {
+	var segs []segment
+
+	if dir := rawDir(p); dir != "" {
+		segs = append(segs, segment{
+			text:  formatDirPath(dir, cfg.DirStyle),
+			color: th.Directory,
+		})
+	}
+	if vcs := formatVCSPlain(p, sym); vcs != "" {
+		segs = append(segs, segment{
+			text:  vcs,
+			color: th.Git,
+		})
+	}
+	if mod := formatModelPlain(p, sym, false); mod != "" {
+		segs = append(segs, segment{
+			text:  mod,
+			color: th.Model,
+		})
+	}
+	if ctxSeg, ok := formatContextSegment(p, cfg, th, sym, 8, false); ok {
+		segs = append(segs, ctxSeg)
+	}
+
+	return segs
+}
+
+func buildLine2Segments(p *schema.Payload, cfg config.Config, th theme.Theme, sym symbolSet) []segment {
+	var segs []segment
+
+	if st := formatStatePlain(p.AgentState, sym, false); st != "" {
+		segs = append(segs, segment{
+			text:  st,
+			color: th.State,
+		})
+	}
+	if cfg.ShowTokens {
+		if tok := formatTokensPlain(p, sym); tok != "" {
+			segs = append(segs, segment{
+				text:  tok,
+				color: th.Tokens,
+			})
+		}
+	}
+	if cfg.ShowQuota {
+		if q := formatQuotaPlain(p, sym, 2, false); q != "" {
+			segs = append(segs, segment{
+				text:  q,
+				color: th.Quota,
+			})
+		}
+	}
+	if sub := formatSubagentsPlain(p, sym); sub != "" {
+		segs = append(segs, segment{
+			text:  sub,
+			color: th.Subagents,
+		})
+	}
+	if p.TaskCount > 0 {
+		segs = append(segs, segment{
+			text:  fmt.Sprintf("%s %d", sym.tasks, p.TaskCount),
+			color: th.Tasks,
+		})
+	}
+	if p.ArtifactCount > 0 {
+		segs = append(segs, segment{
+			text:  fmt.Sprintf("%s %d", sym.artifacts, p.ArtifactCount),
+			color: th.Artifacts,
+		})
+	}
+	if p.Sandbox != nil && p.Sandbox.Enabled {
+		segs = append(segs, segment{
+			text:  sym.sandbox + " sandbox",
+			color: th.Sandbox,
+		})
+	}
+
+	return segs
+}
+
+func buildCompactSegments(p *schema.Payload, cfg config.Config, th theme.Theme, sym symbolSet) []segment {
+	var segs []segment
+
+	if mod := formatModelPlain(p, sym, true); mod != "" {
+		segs = append(segs, segment{
+			text:  mod,
+			color: th.Model,
+		})
+	}
+	if ctxSeg, ok := formatContextSegment(p, cfg, th, sym, 5, true); ok {
+		segs = append(segs, ctxSeg)
+	}
+	if cfg.ShowQuota {
+		if q := formatQuotaPlain(p, sym, 1, true); q != "" {
+			segs = append(segs, segment{
+				text:  q,
+				color: th.Quota,
+			})
+		}
+	}
+	if st := formatStatePlain(p.AgentState, sym, true); st != "" {
+		segs = append(segs, segment{
+			text:  st,
+			color: th.State,
+		})
+	}
+
+	return segs
+}
+
+func renderSegments(segs []segment, style string, padding int, sym symbolSet) string {
+	pad := strings.Repeat(" ", padding)
+	var b strings.Builder
+
+	switch style {
+	case "powerline":
+		for i, seg := range segs {
+			b.WriteString(ansiBg(seg.color.Bg))
+			b.WriteString(ansiFg(seg.color.Fg))
+			if seg.color.Bold {
+				b.WriteString(ansiBoldOn)
+			}
+			b.WriteString(pad)
+			b.WriteString(seg.text)
+			b.WriteString(pad)
+			if seg.color.Bold {
+				b.WriteString(ansiBoldOff)
+			}
+			b.WriteString(ansiReset)
+			if i+1 < len(segs) {
+				b.WriteString(ansiBg(segs[i+1].color.Bg))
+				b.WriteString(ansiFg(seg.color.Bg))
+				b.WriteString(sym.powerlineRight)
+			} else {
+				b.WriteString(ansiFg(seg.color.Bg))
+				b.WriteString(sym.powerlineRight)
+				b.WriteString(ansiReset)
+			}
+		}
+
+	case "capsule":
+		for i, seg := range segs {
+			if i > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(ansiFg(seg.color.Bg))
+			b.WriteString(sym.capsuleLeft)
+			b.WriteString(ansiReset)
+
+			b.WriteString(ansiBg(seg.color.Bg))
+			b.WriteString(ansiFg(seg.color.Fg))
+			if seg.color.Bold {
+				b.WriteString(ansiBoldOn)
+			}
+			b.WriteString(pad)
+			b.WriteString(seg.text)
+			b.WriteString(pad)
+			if seg.color.Bold {
+				b.WriteString(ansiBoldOff)
+			}
+			b.WriteString(ansiReset)
+
+			b.WriteString(ansiFg(seg.color.Bg))
+			b.WriteString(sym.capsuleRight)
+			b.WriteString(ansiReset)
+		}
+
+	default: // minimal
+		for _, seg := range segs {
+			b.WriteString(ansiBg(seg.color.Bg))
+			b.WriteString(ansiFg(seg.color.Fg))
+			if seg.color.Bold {
+				b.WriteString(ansiBoldOn)
+			}
+			b.WriteString(pad)
+			b.WriteString(seg.text)
+			b.WriteString(pad)
+			if seg.color.Bold {
+				b.WriteString(ansiBoldOff)
+			}
+		}
+		b.WriteString(ansiReset)
+	}
+
+	return b.String()
+}
+
+func formatModelPlain(p *schema.Payload, sym symbolSet, compact bool) string {
 	name := p.DisplayModelName()
 	if name == "" {
 		return ""
 	}
-	out := fgBold(pal.Accent, "✦ "+name)
+	out := sym.model + " " + name
 	if !compact && p.Model != nil && p.Model.Effort != "" && !modelIncludesEffort(name, p.Model.Effort) {
-		out += " " + fg(pal.Muted, "["+shortEffort(p.Model.Effort)+"]")
+		out += " " + sym.dot + " " + shortEffort(p.Model.Effort)
 	}
 	return out
 }
@@ -215,28 +298,27 @@ func modelIncludesEffort(name, effort string) bool {
 	return false
 }
 
-func formatContext(p *schema.Payload, cfg config.Config, pal theme.Palette, barWidth int, compact bool) string {
+func formatContextSegment(p *schema.Payload, cfg config.Config, th theme.Theme, sym symbolSet, barWidth int, compact bool) (segment, bool) {
 	pct, ok := p.ContextWindow.EffectiveUsedPct()
 	if !ok {
-		return ""
+		return segment{}, false
 	}
-	bar := ProgressBar(pct, barWidth, cfg.BarStyle, pal)
-	pctCol := pal.UsageColor(pct)
-	out := fmt.Sprintf("%s %s", bar, fgBold(pctCol, fmt.Sprintf("%.0f%%", pct)))
-
+	segColor := th.ContextSegmentColor(pct)
+	bar := ProgressBarOnBg(pct, barWidth, cfg.BarStyle, cfg.Charset, segColor)
+	txt := fmt.Sprintf("%s %s %s%.0f%%%s", sym.context, bar, ansiBoldOn, pct, ansiBoldOff)
 	if !compact && p.ContextWindow != nil && p.ContextWindow.ContextWindowSize > 0 {
 		used := p.ContextWindow.TotalInputTokens + p.ContextWindow.TotalOutputTokens
 		if used > 0 {
-			out += " " + fg(pal.Subtext, fmt.Sprintf("(%s/%s)", formatCount(used), formatCount(p.ContextWindow.ContextWindowSize)))
+			txt += fmt.Sprintf(" (%s/%s)", formatCount(used), formatCount(p.ContextWindow.ContextWindowSize))
 		}
 	}
 	if pct >= 90 {
-		out += " " + fgBold(pal.Crit, "→ /compact")
+		txt += fmt.Sprintf(" %s%s /compact%s", ansiBoldOn, sym.arrow, ansiBoldOff)
 	}
-	return out
+	return segment{text: txt, color: segColor}, true
 }
 
-func formatTokens(p *schema.Payload, pal theme.Palette) string {
+func formatTokensPlain(p *schema.Payload, sym symbolSet) string {
 	if p.ContextWindow == nil {
 		return ""
 	}
@@ -245,7 +327,7 @@ func formatTokens(p *schema.Payload, pal theme.Palette) string {
 	if inTok == 0 && outTok == 0 {
 		return ""
 	}
-	return fg(pal.Subtext, "↑"+formatCount(inTok)) + " " + fg(pal.Subtext, "↓"+formatCount(outTok))
+	return sym.tokIn + formatCount(inTok) + " " + sym.tokOut + formatCount(outTok)
 }
 
 type quotaEntry struct {
@@ -255,11 +337,10 @@ type quotaEntry struct {
 	match  bool
 }
 
-func formatQuota(p *schema.Payload, pal theme.Palette, maxBuckets int, compact bool) string {
-	if len(p.Quota) == 0 && p.AICredits == nil {
-		return ""
+func collectQuotaEntries(p *schema.Payload, maxBuckets int) []quotaEntry {
+	if len(p.Quota) == 0 {
+		return nil
 	}
-
 	modelHint := strings.ToLower(p.DisplayModelName())
 	if p.Model != nil && p.Model.ID != "" {
 		modelHint += " " + strings.ToLower(p.Model.ID)
@@ -299,7 +380,6 @@ func formatQuota(p *schema.Payload, pal theme.Palette, maxBuckets int, compact b
 		})
 	}
 
-	// Sort: matched buckets first, then lowest remaining percentage, then name.
 	sort.Slice(entries, func(i, j int) bool {
 		if entries[i].match != entries[j].match {
 			return entries[i].match
@@ -313,82 +393,55 @@ func formatQuota(p *schema.Payload, pal theme.Palette, maxBuckets int, compact b
 	if len(entries) > maxBuckets {
 		entries = entries[:maxBuckets]
 	}
+	return entries
+}
 
+func formatQuotaPlain(p *schema.Payload, sym symbolSet, maxBuckets int, compact bool) string {
+	if len(p.Quota) == 0 && p.AICredits == nil {
+		return ""
+	}
+	entries := collectQuotaEntries(p, maxBuckets)
 	var parts []string
 	for _, e := range entries {
-		col := pal.QuotaRemainingColor(e.remPct)
-		seg := fg(pal.Subtext, e.name+":") + fgBold(col, fmt.Sprintf("%.0f%%", e.remPct))
+		seg := fmt.Sprintf("%s:%.0f%%", e.name, e.remPct)
 		if !compact && e.reset != "" {
-			seg += fg(pal.Muted, "("+e.reset+")")
+			seg += "(" + e.reset + ")"
 		}
 		parts = append(parts, seg)
 	}
-
 	if p.AICredits != nil && len(parts) < maxBuckets {
-		parts = append(parts, fg(pal.Subtext, "cr:")+fg(pal.Cyan, fmt.Sprintf("%.0f", *p.AICredits)))
+		parts = append(parts, fmt.Sprintf("cr:%.0f", *p.AICredits))
 	}
-
 	if len(parts) == 0 {
 		return ""
 	}
-	return fg(pal.Warn, "⚡") + " " + strings.Join(parts, " "+fg(pal.Muted, "·")+" ")
+	return sym.quota + " " + strings.Join(parts, " "+sym.dot+" ")
 }
 
-func formatState(state string, pal theme.Palette, compact bool) string {
+func formatStatePlain(state string, sym symbolSet, compact bool) string {
 	s := strings.ToLower(strings.TrimSpace(state))
 	if s == "" {
 		return ""
 	}
-	var col theme.RGB
-	var dot string
-	switch s {
-	case "thinking":
-		col = pal.Accent
-		dot = "◉"
-	case "working", "running":
-		col = pal.Accent2
-		dot = "●"
-	case "tool_use":
-		col = pal.Cyan
-		dot = "⚙"
-	case "error":
-		col = pal.Crit
-		dot = "✖"
-	default: // idle
-		col = pal.Muted
-		dot = "○"
-	}
+	icon := sym.stateIcon(s)
 	if compact {
-		return fg(col, dot)
+		return icon
 	}
-	return fg(col, dot+" "+s)
+	return icon + " " + s
 }
 
-func formatVCS(p *schema.Payload, pal theme.Palette) string {
+func formatVCSPlain(p *schema.Payload, sym symbolSet) string {
 	if p.VCS == nil || p.VCS.Branch == "" {
 		return ""
 	}
-	out := fg(pal.Accent2, "⎇ "+p.VCS.Branch)
+	out := sym.branch + " " + p.VCS.Branch
 	if p.VCS.Dirty {
-		out += fgBold(pal.Warn, "*")
+		out += " " + sym.dirty
 	}
 	return out
 }
 
-func formatDir(p *schema.Payload, pal theme.Palette) string {
-	dir := ""
-	if p.Workspace != nil && p.Workspace.CurrentDir != "" {
-		dir = p.Workspace.CurrentDir
-	} else if p.CWD != "" {
-		dir = p.CWD
-	}
-	if dir == "" {
-		return ""
-	}
-	return fg(pal.Subtext, shortenPath(dir))
-}
-
-func formatSubagents(p *schema.Payload, pal theme.Palette) string {
+func formatSubagentsPlain(p *schema.Payload, sym symbolSet) string {
 	n := p.ActiveSubagentCount()
 	if n == 0 {
 		return ""
@@ -397,7 +450,71 @@ func formatSubagents(p *schema.Payload, pal theme.Palette) string {
 	if n > 1 {
 		label = "agents"
 	}
-	return fg(pal.Accent, fmt.Sprintf("⬡ %d %s", n, label))
+	return fmt.Sprintf("%s %d %s", sym.agents, n, label)
+}
+
+func rawDir(p *schema.Payload) string {
+	if p.Workspace != nil && p.Workspace.CurrentDir != "" {
+		return p.Workspace.CurrentDir
+	}
+	return p.CWD
+}
+
+func formatDirPath(dir, style string) string {
+	if dir == "" {
+		return ""
+	}
+	cleaned := filepath.Clean(dir)
+	switch strings.ToLower(strings.TrimSpace(style)) {
+	case "basename":
+		return filepath.Base(cleaned)
+	case "full":
+		return collapseHome(cleaned)
+	case "fish":
+		return fishPath(collapseHome(cleaned))
+	default: // short
+		return shortenPath(cleaned)
+	}
+}
+
+func collapseHome(p string) string {
+	home, err := os.UserHomeDir()
+	if err == nil && home != "" && strings.HasPrefix(p, home) {
+		rest := strings.TrimPrefix(p, home)
+		if rest == "" || strings.HasPrefix(rest, string(filepath.Separator)) {
+			return "~" + rest
+		}
+	}
+	return p
+}
+
+func fishPath(p string) string {
+	sep := string(filepath.Separator)
+	parts := strings.Split(p, sep)
+	if len(parts) <= 1 {
+		return p
+	}
+	for i := 0; i < len(parts)-1; i++ {
+		part := parts[i]
+		if part == "" || part == "~" {
+			continue
+		}
+		if strings.HasPrefix(part, ".") && len([]rune(part)) > 1 {
+			parts[i] = string([]rune(part)[:2])
+		} else {
+			parts[i] = string([]rune(part)[:1])
+		}
+	}
+	return strings.Join(parts, sep)
+}
+
+func shortenPath(p string) string {
+	p = collapseHome(p)
+	parts := strings.Split(filepath.Clean(p), string(filepath.Separator))
+	if len(parts) <= 3 {
+		return p
+	}
+	return filepath.Join(parts[0], "…", parts[len(parts)-2], parts[len(parts)-1])
 }
 
 func shortEffort(e string) string {
@@ -464,16 +581,4 @@ func formatDuration(sec int64) string {
 		return fmt.Sprintf("%dh", hours)
 	}
 	return fmt.Sprintf("%dh%dm", hours, remMins)
-}
-
-func shortenPath(p string) string {
-	home, err := os.UserHomeDir()
-	if err == nil && home != "" && strings.HasPrefix(p, home) {
-		p = "~" + strings.TrimPrefix(p, home)
-	}
-	parts := strings.Split(filepath.Clean(p), string(filepath.Separator))
-	if len(parts) <= 3 {
-		return p
-	}
-	return filepath.Join(parts[0], "…", parts[len(parts)-2], parts[len(parts)-1])
 }

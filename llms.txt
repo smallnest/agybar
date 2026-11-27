@@ -1,26 +1,28 @@
 # agybar
 
-> agybar is a fast, aesthetic, zero-dependency Go statusline and real-time usage/quota bar for Google Antigravity CLI (`agy`). It reads `agy` statusLine JSON telemetry from stdin and renders model & effort info, context window progress bars with semantic color gradients, token counts, 5h/7d quota buckets with reset countdowns, agent state, Git branch/dirty status, active subagents, and sandbox indicators in milliseconds.
+> agybar is a fast, aesthetic, zero-dependency Go powerline statusline and real-time usage/quota bar for Google Antigravity CLI (`agy`), inspired by `Owloops/claude-powerline`. It reads `agy` statusLine JSON telemetry from stdin and renders workspace directory, Git branch/dirty status, model & effort info, context window progress bars with warning/critical thresholds, token counts, 5h/7d quota buckets with reset countdowns, agent state, active subagents, tasks, artifacts, and sandbox indicators in milliseconds.
 
 ## Installation
 
-- [One-line installer](https://raw.githubusercontent.com/zhouyg1992/agybar/main/install.sh): downloads prebuilt GitHub Release binaries with SHA-256 verification and configures `~/.gemini/antigravity-cli/settings.json`.
-- `curl -fsSL https://raw.githubusercontent.com/zhouyg1992/agybar/main/install.sh | sh`
-- `agy plugin install https://github.com/zhouyg1992/agybar`
-- `go install github.com/zhouyg1992/agybar/cmd/agybar@latest`
+- [One-line installer](https://raw.githubusercontent.com/smallnest/agybar/main/install.sh): downloads prebuilt GitHub Release binaries with SHA-256 verification and configures `~/.gemini/antigravity-cli/settings.json`.
+- `curl -fsSL https://raw.githubusercontent.com/smallnest/agybar/main/install.sh | sh`
+- `agy plugin install https://github.com/smallnest/agybar`
+- `go install github.com/smallnest/agybar/cmd/agybar@latest`
 
 ## Features & CLI Commands
 
-- Themes (`agybar theme <name>`): `catppuccin` (default), `tokyo-night`, `nord`, `mono`.
-- Styles (`agybar style <style>`): `minimal` (pure Unicode, works in any terminal), `pill` (Nerd Font rounded capsules).
-- Progress bars (`agybar bar <style>`): `blocks`, `smooth`, `braille`.
+- Styles (`agybar style <style>` or `--style=<style>`): `minimal` (default, contiguous colored blocks), `powerline` (slanted `` arrows), `capsule` (rounded `…` pills; legacy `pill` alias supported), `tui` (bordered multi-row panel).
+- Themes (`agybar theme <name>` or `--theme=<name>`): `dark` (default), `light`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `catppuccin`, `mono`, `custom` (with per-segment `#RRGGBB` hex overrides under `colors` in `~/.config/agybar/config.json`).
+- Charsets (`agybar charset <mode>` or `--charset=<mode>`): `unicode` (default), `text` (ASCII symbols).
+- Progress bars (`agybar bar <style>` or `--bar=<style>`): `blocks`, `smooth`, `braille`.
+- Directory styles (`--dir-style=<style>`): `short`, `basename`, `fish`, `full`.
 - Responsive layout: 2-line layout on wide terminals, automatically collapsing to 1 compact line when `terminal_width < 88`.
 - Preview & config: `agybar preview`, `agybar config`, `agybar version`.
 
 ## Documentation
 
-- [README (English)](https://github.com/zhouyg1992/agybar/blob/main/README.md)
-- [README (简体中文)](https://github.com/zhouyg1992/agybar/blob/main/README.zh-CN.md)
-- [README (日本語)](https://github.com/zhouyg1992/agybar/blob/main/README.ja.md)
-- [README (한국어)](https://github.com/zhouyg1992/agybar/blob/main/README.ko.md)
-- [Antigravity Skill](https://github.com/zhouyg1992/agybar/blob/main/skills/agybar/SKILL.md)
+- [README (English)](https://github.com/smallnest/agybar/blob/main/README.md)
+- [README (简体中文)](https://github.com/smallnest/agybar/blob/main/README.zh-CN.md)
+- [README (日本語)](https://github.com/smallnest/agybar/blob/main/README.ja.md)
+- [README (한국어)](https://github.com/smallnest/agybar/blob/main/README.ko.md)
+- [Antigravity Skill](https://github.com/smallnest/agybar/blob/main/skills/agybar/SKILL.md)

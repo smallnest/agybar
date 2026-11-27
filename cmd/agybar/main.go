@@ -4,47 +4,198 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
-	"github.com/zhouyg1992/agybar/internal/config"
-	"github.com/zhouyg1992/agybar/internal/render"
-	"github.com/zhouyg1992/agybar/internal/schema"
-	"github.com/zhouyg1992/agybar/internal/theme"
+	"github.com/smallnest/agybar/internal/config"
+	"github.com/smallnest/agybar/internal/render"
+	"github.com/smallnest/agybar/internal/schema"
+	"github.com/smallnest/agybar/internal/settings"
+	"github.com/smallnest/agybar/internal/theme"
 )
 
-var version = "0.1.2"
+var version = "0.2.0"
+
+type cliOptions struct {
+	theme        string
+	style        string
+	charset      string
+	barStyle     string
+	dirStyle     string
+	configPath   string
+	settingsPath string
+	binPath      string
+	showHelp     bool
+	showVersion  bool
+	positionals  []string
+}
+
+func parseArgs(args []string) (cliOptions, error) {
+	var opts cliOptions
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "-h" || arg == "--help" {
+			opts.showHelp = true
+			continue
+		}
+		if arg == "-v" || arg == "--version" {
+			opts.showVersion = true
+			continue
+		}
+		if strings.HasPrefix(arg, "--") {
+			name := arg[2:]
+			var val string
+			hasEq := false
+			if idx := strings.IndexByte(name, '='); idx >= 0 {
+				val = name[idx+1:]
+				name = name[:idx]
+				hasEq = true
+			}
+			switch name {
+			case "theme", "style", "charset", "bar", "dir-style", "config", "settings", "bin":
+				if !hasEq {
+					if i+1 >= len(args) {
+						return opts, fmt.Errorf("flag --%s requires a value", name)
+					}
+					i++
+					val = args[i]
+				}
+				switch name {
+				case "theme":
+					opts.theme = val
+				case "style":
+					opts.style = val
+				case "charset":
+					opts.charset = val
+				case "bar":
+					opts.barStyle = val
+				case "dir-style":
+					opts.dirStyle = val
+				case "config":
+					opts.configPath = val
+				case "settings":
+					opts.settingsPath = val
+				case "bin":
+					opts.binPath = val
+				}
+			default:
+				return opts, fmt.Errorf("unknown flag --%s", name)
+			}
+			continue
+		}
+		opts.positionals = append(opts.positionals, arg)
+	}
+	return opts, nil
+}
+
+func applyOptionOverrides(cfg *config.Config, opts cliOptions) error {
+	if opts.theme != "" {
+		if !theme.Exists(opts.theme) {
+			return fmt.Errorf("unknown theme %q (available: %s, custom)", opts.theme, strings.Join(theme.Names(), ", "))
+		}
+		cfg.Theme = strings.ToLower(strings.TrimSpace(opts.theme))
+	}
+	if opts.style != "" {
+		norm, ok := config.NormalizeStyle(opts.style)
+		if !ok {
+			return fmt.Errorf("unknown style %q (available: %s)", opts.style, strings.Join(config.ValidStyles(), ", "))
+		}
+		cfg.Style = norm
+	}
+	if opts.charset != "" {
+		norm, ok := config.NormalizeCharset(opts.charset)
+		if !ok {
+			return fmt.Errorf("unknown charset %q (available: %s)", opts.charset, strings.Join(config.ValidCharsets(), ", "))
+		}
+		cfg.Charset = norm
+	}
+	if opts.barStyle != "" {
+		bs := strings.ToLower(strings.TrimSpace(opts.barStyle))
+		if bs != "blocks" && bs != "smooth" && bs != "braille" {
+			return fmt.Errorf("unknown bar style %q (available: %s)", opts.barStyle, strings.Join(config.ValidBarStyles(), ", "))
+		}
+		cfg.BarStyle = bs
+	}
+	if opts.dirStyle != "" {
+		norm, ok := config.NormalizeDirStyle(opts.dirStyle)
+		if !ok {
+			return fmt.Errorf("unknown dir-style %q (available: %s)", opts.dirStyle, strings.Join(config.ValidDirStyles(), ", "))
+		}
+		cfg.DirStyle = norm
+	}
+	return nil
+}
+
+func resolveConfig(opts cliOptions) (config.Config, error) {
+	cfg := config.LoadFrom(opts.configPath)
+	if err := applyOptionOverrides(&cfg, opts); err != nil {
+		return cfg, err
+	}
+	return cfg, nil
+}
 
 func main() {
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
+	opts, err := parseArgs(os.Args[1:])
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
+	if opts.showHelp {
+		printHelp()
+		return
+	}
+	if opts.showVersion {
+		fmt.Printf("agybar %s\n", version)
+		return
+	}
+
+	if len(opts.positionals) > 0 {
+		switch opts.positionals[0] {
 		case "preview":
-			runPreview()
+			cfg, err := resolveConfig(opts)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			runPreview(cfg, opts.style)
+			return
+		case "setup":
+			runSetup(opts)
 			return
 		case "theme":
-			runSetTheme(os.Args[2:])
+			runSetTheme(opts.positionals[1:])
 			return
 		case "style":
-			runSetStyle(os.Args[2:])
+			runSetStyle(opts.positionals[1:])
+			return
+		case "charset":
+			runSetCharset(opts.positionals[1:])
 			return
 		case "bar":
-			runSetBar(os.Args[2:])
+			runSetBar(opts.positionals[1:])
 			return
 		case "config":
-			runShowConfig()
+			runShowConfig(opts)
 			return
-		case "version", "-v", "--version":
+		case "version":
 			fmt.Printf("agybar %s\n", version)
 			return
-		case "help", "-h", "--help":
+		case "help":
 			printHelp()
 			return
 		}
 	}
 
-	runStatusLine()
+	cfg, err := resolveConfig(opts)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	runStatusLine(cfg)
 }
 
-func runStatusLine() {
+func runStatusLine(cfg config.Config) {
 	data, err := io.ReadAll(os.Stdin)
 	if err != nil {
 		return
@@ -60,13 +211,10 @@ func runStatusLine() {
 		return
 	}
 
-	cfg := config.Load()
 	fmt.Println(render.Render(payload, cfg))
 }
 
-func runPreview() {
-	cfg := config.Load()
-
+func runPreview(cfg config.Config, styleFlag string) {
 	ptrF := func(v float64) *float64 { return &v }
 	ptrI := func(v int64) *int64 { return &v }
 
@@ -120,51 +268,91 @@ func runPreview() {
 	demoNarrow := *demoNormal
 	demoNarrow.TerminalWidth = 72
 
-	fmt.Println("\x1b[1m=== agybar preview (current config: theme=" + cfg.Theme + ", style=" + cfg.Style + ", bar=" + cfg.BarStyle + ") ===\x1b[0m")
-	fmt.Println()
+	fmt.Printf("\x1b[1m=== agybar preview (theme=%s, style=%s, charset=%s, bar=%s) ===\x1b[0m\n\n",
+		cfg.Theme, cfg.Style, cfg.Charset, cfg.BarStyle)
 
-	for _, th := range theme.Names() {
+	fmt.Printf("\x1b[1mStyles (theme: %s)\x1b[0m\n", cfg.Theme)
+	for _, st := range config.ValidStyles() {
 		c := cfg
-		c.Theme = th
-		fmt.Printf("\x1b[2m── theme: %s (minimal / wide) ──\x1b[0m\n", th)
-		c.Style = "minimal"
+		c.Style = st
+		fmt.Printf("\x1b[2m── style: %s ──\x1b[0m\n", st)
 		fmt.Println(render.Render(demoNormal, c))
 		fmt.Println()
 	}
 
-	fmt.Printf("\x1b[2m── high usage warning (>90%%) · theme: %s ──\x1b[0m\n", cfg.Theme)
+	themePreviewStyle := "powerline"
+	if styleFlag != "" {
+		themePreviewStyle = cfg.Style
+	}
+	fmt.Printf("\x1b[1mThemes (style: %s)\x1b[0m\n", themePreviewStyle)
+	for _, th := range theme.Names() {
+		c := cfg
+		c.Theme = th
+		c.Style = themePreviewStyle
+		fmt.Printf("\x1b[2m── theme: %s ──\x1b[0m\n", th)
+		fmt.Println(render.Render(demoNormal, c))
+		fmt.Println()
+	}
+
+	fmt.Printf("\x1b[2m── high usage warning (>90%%) · theme: %s · style: %s ──\x1b[0m\n", cfg.Theme, cfg.Style)
 	fmt.Println(render.Render(demoHigh, cfg))
 	fmt.Println()
 
-	fmt.Printf("\x1b[2m── compact mode (narrow terminal <88 cols) · theme: %s ──\x1b[0m\n", cfg.Theme)
+	fmt.Printf("\x1b[2m── compact mode (narrow terminal <88 cols) · theme: %s · style: %s ──\x1b[0m\n", cfg.Theme, cfg.Style)
 	fmt.Println(render.Render(&demoNarrow, cfg))
 	fmt.Println()
+}
 
-	fmt.Printf("\x1b[2m── pill style (Nerd Font) · theme: %s ──\x1b[0m\n", cfg.Theme)
-	pillCfg := cfg
-	pillCfg.Style = "pill"
-	fmt.Println(render.Render(demoNormal, pillCfg))
-	fmt.Println()
+func runSetup(opts cliOptions) {
+	binPath := strings.TrimSpace(opts.binPath)
+	if binPath == "" {
+		exe, err := os.Executable()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to resolve executable path: %v\n", err)
+			os.Exit(1)
+		}
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = resolved
+		}
+		binPath = exe
+	} else if !filepath.IsAbs(binPath) {
+		if abs, err := filepath.Abs(binPath); err == nil {
+			binPath = abs
+		}
+	}
+
+	updatedPath, err := settings.ConfigureStatusLine(opts.settingsPath, binPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to configure settings.json: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Updated %s (command: %s)\n", updatedPath, binPath)
+
+	if opts.theme != "" || opts.style != "" || opts.charset != "" || opts.barStyle != "" || opts.dirStyle != "" {
+		cfg := config.LoadFileOnly()
+		if err := applyOptionOverrides(&cfg, opts); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+		if err := config.Save(cfg); err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to save config: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Updated %s\n", config.Path())
+	}
 }
 
 func runSetTheme(args []string) {
 	if len(args) == 0 {
-		fmt.Printf("Available themes: %s\n", strings.Join(theme.Names(), ", "))
+		fmt.Printf("Available themes: %s, custom\n", strings.Join(theme.Names(), ", "))
 		return
 	}
-	name := strings.ToLower(args[0])
-	valid := false
-	for _, n := range theme.Names() {
-		if n == name {
-			valid = true
-			break
-		}
-	}
-	if !valid {
-		fmt.Fprintf(os.Stderr, "Unknown theme %q. Available: %s\n", name, strings.Join(theme.Names(), ", "))
+	name := strings.ToLower(strings.TrimSpace(args[0]))
+	if !theme.Exists(name) {
+		fmt.Fprintf(os.Stderr, "Unknown theme %q. Available: %s, custom\n", name, strings.Join(theme.Names(), ", "))
 		os.Exit(1)
 	}
-	cfg := config.Load()
+	cfg := config.LoadFileOnly()
 	cfg.Theme = name
 	if err := config.Save(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to save config: %v\n", err)
@@ -175,15 +363,15 @@ func runSetTheme(args []string) {
 
 func runSetStyle(args []string) {
 	if len(args) == 0 {
-		fmt.Println("Available styles: minimal, pill")
+		fmt.Printf("Available styles: %s\n", strings.Join(config.ValidStyles(), ", "))
 		return
 	}
-	st := strings.ToLower(args[0])
-	if st != "minimal" && st != "pill" {
-		fmt.Fprintf(os.Stderr, "Unknown style %q. Available: minimal, pill\n", st)
+	st, ok := config.NormalizeStyle(args[0])
+	if !ok {
+		fmt.Fprintf(os.Stderr, "Unknown style %q. Available: %s\n", args[0], strings.Join(config.ValidStyles(), ", "))
 		os.Exit(1)
 	}
-	cfg := config.Load()
+	cfg := config.LoadFileOnly()
 	cfg.Style = st
 	if err := config.Save(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to save config: %v\n", err)
@@ -192,17 +380,36 @@ func runSetStyle(args []string) {
 	fmt.Printf("Style set to %s (%s)\n", st, config.Path())
 }
 
-func runSetBar(args []string) {
+func runSetCharset(args []string) {
 	if len(args) == 0 {
-		fmt.Println("Available bar styles: blocks, smooth, braille")
+		fmt.Printf("Available charsets: %s\n", strings.Join(config.ValidCharsets(), ", "))
 		return
 	}
-	bs := strings.ToLower(args[0])
-	if bs != "blocks" && bs != "smooth" && bs != "braille" {
-		fmt.Fprintf(os.Stderr, "Unknown bar style %q. Available: blocks, smooth, braille\n", bs)
+	cs, ok := config.NormalizeCharset(args[0])
+	if !ok {
+		fmt.Fprintf(os.Stderr, "Unknown charset %q. Available: %s\n", args[0], strings.Join(config.ValidCharsets(), ", "))
 		os.Exit(1)
 	}
-	cfg := config.Load()
+	cfg := config.LoadFileOnly()
+	cfg.Charset = cs
+	if err := config.Save(cfg); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to save config: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Charset set to %s (%s)\n", cs, config.Path())
+}
+
+func runSetBar(args []string) {
+	if len(args) == 0 {
+		fmt.Printf("Available bar styles: %s\n", strings.Join(config.ValidBarStyles(), ", "))
+		return
+	}
+	bs := strings.ToLower(strings.TrimSpace(args[0]))
+	if bs != "blocks" && bs != "smooth" && bs != "braille" {
+		fmt.Fprintf(os.Stderr, "Unknown bar style %q. Available: %s\n", bs, strings.Join(config.ValidBarStyles(), ", "))
+		os.Exit(1)
+	}
+	cfg := config.LoadFileOnly()
 	cfg.BarStyle = bs
 	if err := config.Save(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to save config: %v\n", err)
@@ -211,12 +418,27 @@ func runSetBar(args []string) {
 	fmt.Printf("Bar style set to %s (%s)\n", bs, config.Path())
 }
 
-func runShowConfig() {
-	cfg := config.Load()
-	fmt.Printf("Config file: %s\n", config.Path())
+func runShowConfig(opts cliOptions) {
+	cfgPath := opts.configPath
+	if cfgPath == "" {
+		if envCfg := os.Getenv("AGYBAR_CONFIG"); envCfg != "" {
+			cfgPath = envCfg
+		} else {
+			cfgPath = config.Path()
+		}
+	}
+	cfg, err := resolveConfig(opts)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Config file: %s\n", cfgPath)
 	fmt.Printf("  theme:       %s\n", cfg.Theme)
 	fmt.Printf("  style:       %s\n", cfg.Style)
+	fmt.Printf("  charset:     %s\n", cfg.Charset)
 	fmt.Printf("  bar_style:   %s\n", cfg.BarStyle)
+	fmt.Printf("  dir_style:   %s\n", cfg.DirStyle)
+	fmt.Printf("  padding:     %d\n", cfg.EffectivePadding())
 	fmt.Printf("  show_tokens: %v\n", cfg.ShowTokens)
 	fmt.Printf("  show_quota:  %v\n", cfg.ShowQuota)
 	fmt.Printf("  show_second: %v\n", cfg.ShowSecond)
@@ -224,18 +446,38 @@ func runShowConfig() {
 }
 
 func printHelp() {
-	fmt.Printf(`agybar %s — A fast, aesthetic statusline & usage bar for Antigravity CLI (agy)
+	fmt.Printf(`agybar %s — A fast, aesthetic powerline statusline & usage bar for Antigravity CLI (agy)
 
 Usage:
-  agybar                         Read agy statusLine JSON from stdin and render
-  agybar preview                 Preview all themes, styles, and responsive layouts
-  agybar theme <name>            Switch theme (catppuccin | tokyo-night | nord | mono)
-  agybar style <minimal|pill>    Switch visual style
-  agybar bar <blocks|smooth|braille>  Switch progress bar style
-  agybar config                  Show active configuration
-  agybar version                 Print version
+  agybar [flags]                        Read agy statusLine JSON from stdin and render
+  agybar preview [flags]                Preview all styles, themes, and responsive layouts
+  agybar setup [flags]                  Configure ~/.gemini/antigravity-cli/settings.json
+  agybar theme <name>                   Set persistent theme
+  agybar style <style>                  Set persistent style (minimal | powerline | capsule | tui)
+  agybar charset <unicode|text>         Set persistent charset
+  agybar bar <blocks|smooth|braille>    Set persistent progress bar style
+  agybar config                         Show active configuration
+  agybar version                        Print version
 
-Debug:
-  Set AGYBAR_DEBUG=1 to dump raw stdin JSON to /tmp/agybar-last-payload.json
+Flags (override config file & env vars):
+  --theme <name>          dark (default), light, nord, tokyo-night, rose-pine, gruvbox, catppuccin, mono, custom
+  --style <style>         minimal (default), powerline, capsule, tui
+  --charset <charset>     unicode (default), text
+  --bar <style>           blocks (default), smooth, braille
+  --dir-style <style>     short (default), basename, fish, full
+  --config <path>         Custom config file path
+  --settings <path>       Custom agy settings.json path (for setup)
+  --bin <path>            Custom agybar binary path (for setup)
+  -v, --version           Print version
+  -h, --help              Show help
+
+Environment Variables:
+  AGYBAR_THEME            Override theme
+  AGYBAR_STYLE            Override style
+  AGYBAR_CHARSET          Override charset
+  AGYBAR_BAR_STYLE        Override progress bar style
+  AGYBAR_DIR_STYLE        Override directory display style
+  AGYBAR_CONFIG           Custom config file path
+  AGYBAR_DEBUG=1          Dump raw stdin JSON to /tmp/agybar-last-payload.json
 `, version)
 }

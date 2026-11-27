@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zhouyg1992/agybar/internal/config"
-	"github.com/zhouyg1992/agybar/internal/schema"
-	"github.com/zhouyg1992/agybar/internal/theme"
+	"github.com/smallnest/agybar/internal/config"
+	"github.com/smallnest/agybar/internal/schema"
+	"github.com/smallnest/agybar/internal/theme"
 )
 
 func ptrF(v float64) *float64 { return &v }
@@ -57,7 +57,7 @@ func TestRenderWideAndCompact(t *testing.T) {
 		t.Fatalf("expected 2-line output on wide terminal, got: %q", stripANSI(wide))
 	}
 	plainWide := stripANSI(wide)
-	for _, want := range []string{"Gemini 4 Neon", "52%", "5h:82%", "main*", "thinking"} {
+	for _, want := range []string{"Gemini 4 Neon", "52%", "5h:82%", "main ●", "thinking"} {
 		if !strings.Contains(plainWide, want) {
 			t.Errorf("wide output missing %q: %s", want, plainWide)
 		}
@@ -80,22 +80,128 @@ func TestRenderHighUsageCompactHint(t *testing.T) {
 func TestRenderAllThemesAndStyles(t *testing.T) {
 	p := samplePayload(68, 120)
 	for _, th := range theme.Names() {
-		for _, st := range []string{"minimal", "pill"} {
-			cfg := config.Default()
-			cfg.Theme = th
-			cfg.Style = st
-			out := Render(p, cfg)
-			if visibleLen(out) == 0 {
-				t.Errorf("empty output for theme=%s style=%s", th, st)
+		for _, st := range append(config.ValidStyles(), "pill") {
+			for _, cs := range config.ValidCharsets() {
+				cfg := config.Default()
+				cfg.Theme = th
+				cfg.Style = st
+				cfg.Charset = cs
+				out := Render(p, cfg)
+				if visibleLen(out) == 0 {
+					t.Errorf("empty output for theme=%s style=%s charset=%s", th, st, cs)
+				}
 			}
 		}
 	}
 }
 
+func TestRenderPowerlineTransitionsAndNoBgResetLeak(t *testing.T) {
+	p := samplePayload(93, 120)
+	cfg := config.Default()
+	cfg.Style = "powerline"
+	cfg.Theme = "tokyo-night"
+
+	out := Render(p, cfg)
+	if !strings.Contains(out, "\ue0b0") {
+		t.Errorf("expected powerline separator glyph in output: %q", out)
+	}
+
+	// Inside each segment before its closing transition, the progress bar must not emit \x1b[0m.
+	// Verify that the trailing /compact appears inside the context segment before the closing arrow.
+	lines := strings.Split(out, "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 lines, got %d", len(lines))
+	}
+	parts := strings.Split(lines[0], "\ue0b0")
+	if len(parts) < 4 {
+		t.Fatalf("expected at least 4 powerline segments on line 1, got %d", len(parts))
+	}
+	ctxSeg := parts[3]
+	resetIdx := strings.Index(ctxSeg, ansiReset)
+	compactIdx := strings.Index(ctxSeg, "/compact")
+	if compactIdx < 0 {
+		t.Fatalf("expected /compact in context segment: %q", ctxSeg)
+	}
+	if resetIdx >= 0 && resetIdx < compactIdx {
+		t.Errorf("context segment leaked ansiReset inside segment body before /compact: %q", ctxSeg)
+	}
+}
+
+func TestRenderCapsuleAndLegacyPill(t *testing.T) {
+	p := samplePayload(52, 120)
+
+	capCfg := config.Default()
+	capCfg.Style = "capsule"
+	capOut := Render(p, capCfg)
+
+	pillCfg := config.Default()
+	pillCfg.Style = "pill"
+	pillOut := Render(p, pillCfg)
+
+	if capOut != pillOut {
+		t.Errorf("expected legacy pill style to match capsule style")
+	}
+	if !strings.Contains(capOut, "\ue0b6") || !strings.Contains(capOut, "\ue0b4") {
+		t.Errorf("expected capsule glyphs in output: %q", capOut)
+	}
+}
+
+func TestRenderTUIAlignment(t *testing.T) {
+	for _, width := range []int{48, 76, 120} {
+		p := samplePayload(93, width)
+		cfg := config.Default()
+		cfg.Style = "tui"
+		cfg.Theme = "nord"
+
+		out := Render(p, cfg)
+		lines := strings.Split(out, "\n")
+		if len(lines) < 4 {
+			t.Fatalf("expected TUI box with >=4 lines for width=%d, got %d", width, len(lines))
+		}
+
+		expectedWidth := visibleLen(lines[0])
+		for i, line := range lines {
+			if !strings.HasPrefix(line, wsGuard) {
+				t.Errorf("line %d missing wsGuard prefix", i)
+			}
+			if w := visibleLen(line); w != expectedWidth {
+				t.Errorf("width=%d line %d visibleLen=%d, want %d\nline=%q", width, i, w, expectedWidth, stripANSI(line))
+			}
+		}
+	}
+}
+
+func TestRenderCharsetsAndDirStyles(t *testing.T) {
+	p := samplePayload(52, 120)
+	p.CWD = "/Users/presence/workspace/projects/agybar"
+
+	textCfg := config.Default()
+	textCfg.Charset = "text"
+	textCfg.DirStyle = "basename"
+	out := stripANSI(Render(p, textCfg))
+	if !strings.Contains(out, "agybar") || strings.Contains(out, "workspace") {
+		t.Errorf("expected basename directory in output, got: %s", out)
+	}
+	if !strings.Contains(out, "~ main *") || !strings.Contains(out, "M Gemini 4 Neon") {
+		t.Errorf("expected ASCII symbols in text charset output, got: %s", out)
+	}
+
+	fishCfg := config.Default()
+	fishCfg.DirStyle = "fish"
+	fishOut := stripANSI(Render(p, fishCfg))
+	if !strings.Contains(fishOut, "/U/p/w/p/agybar") {
+		t.Errorf("expected fish-abbreviated path, got: %s", fishOut)
+	}
+}
+
 func TestRenderEmptyPayload(t *testing.T) {
-	out := Render(&schema.Payload{}, config.Default())
-	if out == "" {
-		t.Error("expected non-nil safe render on empty payload")
+	for _, st := range config.ValidStyles() {
+		cfg := config.Default()
+		cfg.Style = st
+		out := Render(&schema.Payload{}, cfg)
+		if out == "" {
+			t.Errorf("expected non-empty safe render on empty payload for style=%s", st)
+		}
 	}
 }
 
@@ -105,20 +211,13 @@ func TestModelEffortDedup(t *testing.T) {
 	p.Model.Effort = "medium"
 
 	minimalOut := stripANSI(Render(p, config.Default()))
-	if strings.Contains(minimalOut, "[med]") {
-		t.Errorf("expected duplicate [med] to be omitted, got: %s", minimalOut)
-	}
-
-	pillCfg := config.Default()
-	pillCfg.Style = "pill"
-	pillOut := stripANSI(Render(p, pillCfg))
-	if strings.Contains(pillOut, "· med") {
-		t.Errorf("expected duplicate pill effort to be omitted, got: %s", pillOut)
+	if strings.Contains(minimalOut, "· med") {
+		t.Errorf("expected duplicate · med to be omitted, got: %s", minimalOut)
 	}
 
 	p.Model.DisplayName = "Gemini 4 Neon"
 	withEffort := stripANSI(Render(p, config.Default()))
-	if !strings.Contains(withEffort, "[med]") {
-		t.Errorf("expected [med] when not in display name, got: %s", withEffort)
+	if !strings.Contains(withEffort, "· med") {
+		t.Errorf("expected · med when not in display name, got: %s", withEffort)
 	}
 }

@@ -2,14 +2,14 @@
 
 <img src="./assets/logo.svg" width="360" alt="agybar logo" />
 
-**面向 Google Antigravity CLI (`agy`) 的高性能、高颜值、零依赖 Go 实时用量与状态栏插件。**
+**面向 Google Antigravity CLI (`agy`) 的高性能、高颜值、零依赖 Go Powerline 风格状态栏与实时用量条。**
 
 <p>
-  <a href="https://github.com/zhouyg1992/agybar/releases"><img src="https://img.shields.io/github/v/release/zhouyg1992/agybar?color=orange&label=release" alt="Release" /></a>
+  <a href="https://github.com/smallnest/agybar/releases"><img src="https://img.shields.io/github/v/release/smallnest/agybar?color=orange&label=release" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen" alt="License" /></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white" alt="Go Version" /></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Platform" />
-  <a href="https://github.com/zhouyg1992/agybar/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zhouyg1992/agybar/ci.yml?branch=main&logo=github&label=ci" alt="CI" /></a>
+  <a href="https://github.com/smallnest/agybar/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/smallnest/agybar/ci.yml?branch=main&logo=github&label=ci" alt="CI" /></a>
 </p>
 
 <p>
@@ -28,11 +28,13 @@
 ## 核心特性
 
 - **零依赖、毫秒级启动** — 纯 Go 编译的单文件二进制，每次状态刷新仅需几毫秒，绝不卡顿 `agy`。
-- **4 套精选 24-bit TrueColor 主题** — `catppuccin`（默认）、`tokyo-night`、`nord`、`mono`。
-- **2 种视觉风格** — `minimal`（纯 Unicode，无需特殊字体，任意终端开箱即美）与 `pill`（Nerd Font 圆角胶囊风格）。
-- **3 种渐变进度条** — `blocks`（`▰▱`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`），随占比平滑变色（`绿 → 黄 → 橙 → 红`，超过 `90%` 自动提示 `→ /compact`）。
+- **4 种视觉风格**（参考 [`claude-powerline`](https://github.com/Owloops/claude-powerline) 设计）— `minimal`（默认，连续纯色块拼接）、`powerline`（经典斜角箭头 ``）、`capsule`（圆角胶囊 `…`，兼容旧 `pill` 别名）和 `tui`（带边框的仪表盘面板）。
+- **8 套内置 24-bit TrueColor 主题 + `custom`** — `dark`（默认）、`light`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`catppuccin`、`mono`，并支持通过 `colors` 按模块自定义 `#RRGGBB` 十六进制配色。
+- **Unicode 与 ASCII 字符集** — 支持 `unicode`（默认）和 `text`（`--charset=text` 适配无 Nerd Font 的终端）。
+- **3 种进度条样式** — `blocks`（`▰▱`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`），上下文占用超过 `75%` 自动切换告警色块、超过 `90%` 切换高危色块并提示 `→ /compact`。
 - **真正的响应式布局** — 读取 `terminal_width`，宽屏优雅展示双行，窄屏（`<88` 列）自动折叠为紧凑单行，不换行炸版。
-- **完整 `agy` 遥测指标** — 当前模型与思维档位、上下文窗口占比与 Token 计数（`↑in ↓out`）、各模型配额剩余与重置倒计时、Agent 运行状态、Git 分支与脏标记、子代理数、后台任务数、产物数与沙箱标识。
+- **灵活的优先级覆盖** — `CLI 参数 > 环境变量 > 配置文件 > 默认值`。
+- **完整 `agy` 遥测指标** — 工作区路径（`short` / `basename` / `fish` / `full`）、Git 分支与脏标记、当前模型与思维档位、上下文窗口占比与 Token 计数（`↑in ↓out`）、各模型配额剩余与重置倒计时、Agent 状态、子代理数、后台任务数、产物数与沙箱标识。
 
 ---
 
@@ -40,10 +42,16 @@
 
 ### 方式 1：一行命令安装（推荐）
 
-直接从 GitHub Releases 下载对应平台的预编译二进制（带 SHA-256 校验，无需安装 Go），安全写入 `~/.gemini/antigravity-cli/settings.json` 并注册 `agy` 插件：
+直接从 GitHub Releases 下载对应平台的预编译二进制（带 SHA-256 校验，无需安装 Go），自动写入 `~/.gemini/antigravity-cli/settings.json` 并注册 `agy` 插件：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/zhouyg1992/agybar/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/smallnest/agybar/main/install.sh | sh
+```
+
+也可以在安装时直接指定初始风格/主题（或在本地仓库中使用 `--local` 从源码编译安装）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/smallnest/agybar/main/install.sh | sh -s -- --style=powerline --theme=tokyo-night
 ```
 
 安装完成后重启 `agy` 即可生效。
@@ -51,7 +59,7 @@ curl -fsSL https://raw.githubusercontent.com/zhouyg1992/agybar/main/install.sh |
 ### 方式 2：`agy plugin install` + 对话内激活
 
 ```bash
-agy plugin install https://github.com/zhouyg1992/agybar
+agy plugin install https://github.com/smallnest/agybar
 ```
 
 随后打开 `agy` 并说一句 **“启用 agybar”**，内置 Skill 会自动帮你编译并配置好 `settings.json`。
@@ -59,16 +67,17 @@ agy plugin install https://github.com/zhouyg1992/agybar
 ### 方式 3：`go install` / 手动配置
 
 ```bash
-go install github.com/zhouyg1992/agybar/cmd/agybar@latest
+go install github.com/smallnest/agybar/cmd/agybar@latest
+agybar setup
 ```
 
-在 `~/.gemini/antigravity-cli/settings.json` 中加入 `statusLine` 配置：
+`agybar setup` 会自动将 `statusLine` 合并写入 `~/.gemini/antigravity-cli/settings.json`（保留原有配置）。如需手动编辑，可加入以下内容（支持直接附带 `--style` / `--theme` 参数）：
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "agybar",
+    "command": "agybar --style=powerline --theme=tokyo-night",
     "enabled": true,
     "padding": 0,
     "stack_with_default": false
@@ -82,18 +91,31 @@ go install github.com/zhouyg1992/agybar/cmd/agybar@latest
 
 ## 个性化配置
 
-### CLI 子命令
+### CLI 子命令与参数
 
 切换主题或风格后**无需重启 `agy`**，下次状态栏刷新即刻生效：
 
-| 命令 | 说明 |
+| 命令 / 参数 | 说明 |
 | :--- | :--- |
-| `agybar preview` | 在终端预览全部主题、高占用告警、窄屏模式与胶囊风格 |
-| `agybar theme <name>` | 切换主题：`catppuccin`、`tokyo-night`、`nord`、`mono` |
-| `agybar style <style>` | 切换风格：`minimal`（默认）或 `pill`（需 Nerd Font） |
-| `agybar bar <style>` | 切换进度条：`blocks`、`smooth`、`braille` |
+| `agybar preview` | 在终端预览全部 4 种风格、8 套主题、高占用告警与窄屏模式 |
+| `agybar setup` | 自动配置 `~/.gemini/antigravity-cli/settings.json`（支持 `--settings`、`--bin`） |
+| `agybar theme <name>` | 持久化切换主题：`dark`、`light`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`catppuccin`、`mono`、`custom` |
+| `agybar style <style>` | 持久化切换风格：`minimal`、`powerline`、`capsule`（兼容 `pill`）、`tui` |
+| `agybar charset <mode>` | 持久化切换字符集：`unicode` 或 `text` |
+| `agybar bar <style>` | 持久化切换进度条：`blocks`、`smooth`、`braille` |
 | `agybar config` | 查看当前生效配置与配置文件路径 |
-| `agybar version` | 查看版本号 |
+| `agybar --theme=... --style=...` | 临时覆盖参数（支持 `--flag=val` 与 `--flag val`，含 `--charset`、`--bar`、`--dir-style`、`--config`） |
+
+### 环境变量
+
+```bash
+export AGYBAR_THEME="nord"
+export AGYBAR_STYLE="powerline"
+export AGYBAR_CHARSET="unicode"
+export AGYBAR_BAR_STYLE="blocks"
+export AGYBAR_DIR_STYLE="short"     # short | basename | fish | full
+export AGYBAR_CONFIG="/path/to/config.json"
+```
 
 ### 配置文件
 
@@ -101,13 +123,19 @@ go install github.com/zhouyg1992/agybar/cmd/agybar@latest
 
 ```json
 {
-  "theme": "catppuccin",
-  "style": "minimal",
+  "theme": "dark",
+  "style": "powerline",
+  "charset": "unicode",
   "bar_style": "blocks",
+  "dir_style": "short",
+  "padding": 1,
   "show_tokens": true,
   "show_quota": true,
   "show_second": true,
-  "compact_at": 88
+  "compact_at": 88,
+  "colors": {
+    "model": { "bg": "#191b29", "fg": "#fca7ea", "bold": true }
+  }
 }
 ```
 

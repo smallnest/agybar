@@ -4,25 +4,41 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+// SegmentColorConfig lets users override a segment's background, foreground, and bold flag.
+type SegmentColorConfig struct {
+	Bg   string `json:"bg,omitempty"`
+	Fg   string `json:"fg,omitempty"`
+	Bold *bool  `json:"bold,omitempty"`
+}
 
 // Config controls the appearance and enabled modules of agybar.
 type Config struct {
-	Theme       string `json:"theme"`        // catppuccin | tokyo-night | nord | mono
-	Style       string `json:"style"`        // minimal | pill
-	BarStyle    string `json:"bar_style"`    // smooth | blocks | braille
-	ShowTokens  bool   `json:"show_tokens"`  // show ↑in ↓out token counters
-	ShowQuota   bool   `json:"show_quota"`   // show model quota buckets
-	ShowSecond  bool   `json:"show_second"`  // allow 2-line layout on wide terminals
-	CompactAt   int    `json:"compact_at"`   // collapse to 1-line when terminal_width < CompactAt
+	Theme      string                        `json:"theme"`            // dark | light | nord | tokyo-night | rose-pine | gruvbox | catppuccin | mono | custom
+	Style      string                        `json:"style"`            // minimal | powerline | capsule | tui (pill aliases capsule)
+	Charset    string                        `json:"charset"`          // unicode | text
+	BarStyle   string                        `json:"bar_style"`        // blocks | smooth | braille
+	DirStyle   string                        `json:"dir_style"`        // short | basename | fish | full
+	Padding    *int                          `json:"padding,omitempty"`
+	ShowTokens bool                          `json:"show_tokens"`      // show ↑in ↓out token counters
+	ShowQuota  bool                          `json:"show_quota"`       // show model quota buckets
+	ShowSecond bool                          `json:"show_second"`      // allow 2-line layout on wide terminals
+	CompactAt  int                           `json:"compact_at"`       // collapse to 1-line when terminal_width < CompactAt
+	Colors     map[string]SegmentColorConfig `json:"colors,omitempty"` // custom or per-segment hex color overrides
 }
 
-// Default returns the default aesthetic configuration.
+// Default returns the default configuration.
 func Default() Config {
+	pad := 1
 	return Config{
-		Theme:      "catppuccin",
+		Theme:      "dark",
 		Style:      "minimal",
+		Charset:    "unicode",
 		BarStyle:   "blocks",
+		DirStyle:   "short",
+		Padding:    &pad,
 		ShowTokens: true,
 		ShowQuota:  true,
 		ShowSecond: true,
@@ -30,7 +46,82 @@ func Default() Config {
 	}
 }
 
-// Path returns ~/.config/agybar/config.json.
+// EffectivePadding returns the configured horizontal padding, defaulting to 1.
+func (c Config) EffectivePadding() int {
+	if c.Padding == nil {
+		return 1
+	}
+	if *c.Padding < 0 {
+		return 0
+	}
+	return *c.Padding
+}
+
+// ValidStyles returns supported visual style names in display order.
+func ValidStyles() []string {
+	return []string{"minimal", "powerline", "capsule", "tui"}
+}
+
+// ValidCharsets returns supported character set modes.
+func ValidCharsets() []string {
+	return []string{"unicode", "text"}
+}
+
+// ValidBarStyles returns supported progress bar styles.
+func ValidBarStyles() []string {
+	return []string{"blocks", "smooth", "braille"}
+}
+
+// ValidDirStyles returns supported directory formatting styles.
+func ValidDirStyles() []string {
+	return []string{"short", "basename", "fish", "full"}
+}
+
+// NormalizeStyle validates a style name and maps legacy aliases (pill -> capsule).
+func NormalizeStyle(s string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "minimal":
+		return "minimal", true
+	case "powerline":
+		return "powerline", true
+	case "capsule", "pill":
+		return "capsule", true
+	case "tui":
+		return "tui", true
+	default:
+		return "", false
+	}
+}
+
+// NormalizeCharset validates a charset name.
+func NormalizeCharset(s string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "unicode":
+		return "unicode", true
+	case "text":
+		return "text", true
+	default:
+		return "", false
+	}
+}
+
+// NormalizeDirStyle validates a directory display style name.
+func NormalizeDirStyle(s string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "short":
+		return "short", true
+	case "basename":
+		return "basename", true
+	case "fish":
+		return "fish", true
+	case "full":
+		return "full", true
+	default:
+		return "", false
+	}
+}
+
+// Path returns ~/.config/agybar/config.json (respecting XDG_CONFIG_HOME).
 func Path() string {
 	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
 		return filepath.Join(xdg, "agybar", "config.json")
@@ -42,27 +133,106 @@ func Path() string {
 	return filepath.Join(home, ".config", "agybar", "config.json")
 }
 
-// Load reads config from disk, falling back to defaults for any missing fields.
-func Load() Config {
+// LoadFileFrom reads config from configPath (or Path() when empty) without applying env overrides.
+func LoadFileFrom(configPath string) Config {
 	cfg := Default()
-	data, err := os.ReadFile(Path())
-	if err != nil {
-		return cfg
+	p := strings.TrimSpace(configPath)
+	if p == "" {
+		p = Path()
 	}
-	_ = json.Unmarshal(data, &cfg)
+	if data, err := os.ReadFile(p); err == nil {
+		_ = json.Unmarshal(data, &cfg)
+	}
+	normalizeDefaults(&cfg)
+	return cfg
+}
+
+// LoadFileOnly reads config from Path() without applying environment variable overrides.
+func LoadFileOnly() Config {
+	return LoadFileFrom("")
+}
+
+// LoadFrom loads defaults, merges JSON from configPath (or AGYBAR_CONFIG / Path()),
+// and applies environment variable overrides (AGYBAR_THEME, AGYBAR_STYLE, AGYBAR_CHARSET,
+// AGYBAR_BAR_STYLE, AGYBAR_DIR_STYLE).
+func LoadFrom(configPath string) Config {
+	p := strings.TrimSpace(configPath)
+	if p == "" {
+		p = strings.TrimSpace(os.Getenv("AGYBAR_CONFIG"))
+	}
+	cfg := LoadFileFrom(p)
+
+	if v := strings.TrimSpace(os.Getenv("AGYBAR_THEME")); v != "" {
+		cfg.Theme = strings.ToLower(v)
+	}
+	if v := strings.TrimSpace(os.Getenv("AGYBAR_STYLE")); v != "" {
+		if norm, ok := NormalizeStyle(v); ok {
+			cfg.Style = norm
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("AGYBAR_CHARSET")); v != "" {
+		if norm, ok := NormalizeCharset(v); ok {
+			cfg.Charset = norm
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("AGYBAR_BAR_STYLE")); v != "" {
+		switch strings.ToLower(v) {
+		case "blocks", "smooth", "braille":
+			cfg.BarStyle = strings.ToLower(v)
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("AGYBAR_DIR_STYLE")); v != "" {
+		if norm, ok := NormalizeDirStyle(v); ok {
+			cfg.DirStyle = norm
+		}
+	}
+
+	normalizeDefaults(&cfg)
+	return cfg
+}
+
+// Load reads config from disk with environment variable overrides applied.
+func Load() Config {
+	return LoadFrom("")
+}
+
+func normalizeDefaults(cfg *Config) {
 	if cfg.Theme == "" {
-		cfg.Theme = "catppuccin"
+		cfg.Theme = "dark"
+	} else {
+		cfg.Theme = strings.ToLower(strings.TrimSpace(cfg.Theme))
 	}
-	if cfg.Style == "" {
+	if norm, ok := NormalizeStyle(cfg.Style); ok {
+		cfg.Style = norm
+	} else {
 		cfg.Style = "minimal"
 	}
-	if cfg.BarStyle == "" {
+	if norm, ok := NormalizeCharset(cfg.Charset); ok {
+		cfg.Charset = norm
+	} else {
+		cfg.Charset = "unicode"
+	}
+	switch strings.ToLower(strings.TrimSpace(cfg.BarStyle)) {
+	case "blocks", "smooth", "braille":
+		cfg.BarStyle = strings.ToLower(strings.TrimSpace(cfg.BarStyle))
+	default:
 		cfg.BarStyle = "blocks"
+	}
+	if norm, ok := NormalizeDirStyle(cfg.DirStyle); ok {
+		cfg.DirStyle = norm
+	} else {
+		cfg.DirStyle = "short"
+	}
+	if cfg.Padding == nil {
+		pad := 1
+		cfg.Padding = &pad
+	} else if *cfg.Padding < 0 {
+		pad := 0
+		cfg.Padding = &pad
 	}
 	if cfg.CompactAt <= 0 {
 		cfg.CompactAt = 88
 	}
-	return cfg
 }
 
 // Save writes config to ~/.config/agybar/config.json.

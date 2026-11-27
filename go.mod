@@ -1,3 +1,3 @@
-module github.com/zhouyg1992/agybar
+module github.com/smallnest/agybar
 
 go 1.24

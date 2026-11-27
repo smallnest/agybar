@@ -2,14 +2,14 @@
 
 <img src="./assets/logo.svg" width="360" alt="agybar logo" />
 
-**Google Antigravity CLI (`agy`) 向けの高速・高デザイン・依存関係ゼロな Go 製ステータスライン＆使用量モニター。**
+**Google Antigravity CLI (`agy`) 向けの高速・高デザイン・依存関係ゼロな Go 製 Powerline ステータスライン＆使用量モニター。**
 
 <p>
-  <a href="https://github.com/zhouyg1992/agybar/releases"><img src="https://img.shields.io/github/v/release/zhouyg1992/agybar?color=orange&label=release" alt="Release" /></a>
+  <a href="https://github.com/smallnest/agybar/releases"><img src="https://img.shields.io/github/v/release/smallnest/agybar?color=orange&label=release" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen" alt="License" /></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white" alt="Go Version" /></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Platform" />
-  <a href="https://github.com/zhouyg1992/agybar/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zhouyg1992/agybar/ci.yml?branch=main&logo=github&label=ci" alt="CI" /></a>
+  <a href="https://github.com/smallnest/agybar/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/smallnest/agybar/ci.yml?branch=main&logo=github&label=ci" alt="CI" /></a>
 </p>
 
 <p>
@@ -28,11 +28,12 @@
 ## 主な機能
 
 - **依存関係ゼロ＆ミリ秒起動** — 単一の静的 Go バイナリ。`agy` の操作感を損なわず瞬時に描画します。
-- **4 種類の 24-bit TrueColor テーマ** — `catppuccin`（デフォルト）、`tokyo-night`、`nord`、`mono`。
-- **2 つのビジュアルスタイル** — `minimal`（純 Unicode でどの端末でもそのまま綺麗に表示）と `pill`（Nerd Font 対応のカプセル型）。
-- **3 種類のグラデーション・プログレスバー** — `blocks`（`▰▱`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`）。使用率に応じて色が変化し、`90%` 以上で自動的に `→ /compact` を提案します。
+- **4 つのビジュアルスタイル**（[`claude-powerline`](https://github.com/Owloops/claude-powerline) に着想）— `minimal`（デフォルト・連続カラーブロック）、`powerline`（Powerline `` セパレーター）、`capsule`（角丸カプセル `…`、旧 `pill` 互換）、`tui`（枠線付きダッシュボードパネル）。
+- **8 種類の 24-bit TrueColor テーマ + `custom`** — `dark`（デフォルト）、`light`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`catppuccin`、`mono`、さらに `colors` でセグメントごとの `#RRGGBB` カスタム配色が可能。
+- **Unicode / ASCII 切替** — `unicode`（デフォルト）と `text`（`--charset=text`）に対応。
+- **3 種類のプログレスバー** — `blocks`（`▰▱`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`）。コンテキスト使用率 `75%` 以上で警告色、`90%` 以上で危険色と `→ /compact` を表示します。
 - **レスポンシブレイアウト** — `terminal_width` を検知し、広い画面では 2 行、狭いペイン（`<88` 桁）では自動的に 1 行のコンパクト表示へ切り替わります。
-- **豊富な `agy` テレメトリ** — モデル名・推論強度、コンテキスト使用率とトークン数（`↑in ↓out`）、クォータ残量とリセットまでのカウントダウン、エージェント状態、Git ブランチ、サブエージェント数、バックグラウンドタスク、サンドボックス状態を表示。
+- **優先順位** — `CLI フラグ > 環境変数 > 設定ファイル > デフォルト`。
 
 ---
 
@@ -43,7 +44,13 @@
 GitHub Releases から最新プラットフォーム向けビルド済みバイナリ（SHA-256 検証付き・Go 不要）をダウンロードし、`~/.gemini/antigravity-cli/settings.json` の設定と `agy` プラグイン登録を自動で行います：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/zhouyg1992/agybar/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/smallnest/agybar/main/install.sh | sh
+```
+
+初期スタイルやテーマを同時に指定することもできます（クローン済みリポジトリでは `--local` でローカルビルド可能）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/smallnest/agybar/main/install.sh | sh -s -- --style=powerline --theme=tokyo-night
 ```
 
 完了後、`agy` を再起動してください。
@@ -51,7 +58,7 @@ curl -fsSL https://raw.githubusercontent.com/zhouyg1992/agybar/main/install.sh |
 ### 方法 2：`agy plugin install` + チャットで有効化
 
 ```bash
-agy plugin install https://github.com/zhouyg1992/agybar
+agy plugin install https://github.com/smallnest/agybar
 ```
 
 その後 `agy` を起動し、**「enable agybar」** と入力すると同梱の Skill がビルドと設定を自動実行します。
@@ -59,16 +66,17 @@ agy plugin install https://github.com/zhouyg1992/agybar
 ### 方法 3：`go install` / 手動設定
 
 ```bash
-go install github.com/zhouyg1992/agybar/cmd/agybar@latest
+go install github.com/smallnest/agybar/cmd/agybar@latest
+agybar setup
 ```
 
-`~/.gemini/antigravity-cli/settings.json` に以下を追加してください：
+`agybar setup` を実行すると、`~/.gemini/antigravity-cli/settings.json` に既存のキーを保持したまま `statusLine` が自動設定されます。手動で設定する場合は以下を追加してください：
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "agybar",
+    "command": "agybar --style=powerline --theme=tokyo-night",
     "enabled": true,
     "padding": 0,
     "stack_with_default": false
@@ -80,17 +88,19 @@ go install github.com/zhouyg1992/agybar/cmd/agybar@latest
 
 ## カスタマイズ
 
-### CLI コマンド
+### CLI コマンド＆フラグ
 
 ```bash
-agybar preview             # 全テーマ・高負荷警告・コンパクト表示・pill スタイルをプレビュー
-agybar theme tokyo-night   # テーマ切替 (catppuccin | tokyo-night | nord | mono)
-agybar style pill          # スタイル切替 (minimal | pill)
-agybar bar smooth          # バー形式切替 (blocks | smooth | braille)
-agybar config              # 現在の設定を表示
+agybar preview                     # 全 4 スタイル・8 テーマ・高負荷警告・コンパクト表示をプレビュー
+agybar theme tokyo-night           # テーマ切替 (dark | light | nord | tokyo-night | rose-pine | gruvbox | catppuccin | mono | custom)
+agybar style powerline             # スタイル切替 (minimal | powerline | capsule | tui)
+agybar charset unicode             # 文字セット切替 (unicode | text)
+agybar bar smooth                  # バー形式切替 (blocks | smooth | braille)
+agybar config                      # 現在の設定を表示
+agybar --style=capsule --theme=nord  # インラインフラグで上書き
 ```
 
-設定ファイルは `~/.config/agybar/config.json` に保存されます（`agy` の再起動なしで即時反映）。
+環境変数（`AGYBAR_THEME`、`AGYBAR_STYLE`、`AGYBAR_CHARSET`、`AGYBAR_BAR_STYLE`、`AGYBAR_DIR_STYLE`、`AGYBAR_CONFIG`）にも対応しています。設定ファイルは `~/.config/agybar/config.json` に保存されます。
 
 ---
 
