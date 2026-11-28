@@ -15,7 +15,7 @@ import (
 	"github.com/smallnest/agybar/internal/vcs"
 )
 
-var version = "0.4.0"
+var version = "0.4.1"
 
 type cliOptions struct {
 	theme        string
