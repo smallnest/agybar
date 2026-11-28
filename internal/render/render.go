@@ -364,6 +364,21 @@ type quotaEntry struct {
 	remPct float64
 	reset  string
 	match  bool
+	rank   int
+}
+
+func quotaWindowRank(rawKey string) int {
+	k := strings.ToLower(strings.TrimSpace(rawKey))
+	switch {
+	case k == "5h" || strings.HasSuffix(k, "-5h") || strings.HasSuffix(k, "_5h") ||
+		strings.Contains(k, "five_hour") || strings.Contains(k, "5_hour"):
+		return 0
+	case k == "7d" || strings.HasSuffix(k, "-7d") || strings.HasSuffix(k, "_7d") ||
+		strings.Contains(k, "weekly") || strings.Contains(k, "7_day") || strings.Contains(k, "7day"):
+		return 1
+	default:
+		return 2
+	}
 }
 
 func bucketMatchesModel(bucketKeyLower, modelHintLower string) bool {
@@ -428,6 +443,7 @@ func collectQuotaEntries(p *schema.Payload, maxBuckets int) []quotaEntry {
 			remPct: remPct,
 			reset:  reset,
 			match:  matched,
+			rank:   quotaWindowRank(k),
 		})
 	}
 
@@ -435,8 +451,8 @@ func collectQuotaEntries(p *schema.Payload, maxBuckets int) []quotaEntry {
 		if entries[i].match != entries[j].match {
 			return entries[i].match
 		}
-		if entries[i].remPct != entries[j].remPct {
-			return entries[i].remPct < entries[j].remPct
+		if entries[i].rank != entries[j].rank {
+			return entries[i].rank < entries[j].rank
 		}
 		return entries[i].name < entries[j].name
 	})

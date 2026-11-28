@@ -528,3 +528,45 @@ func TestRenderPlanTier(t *testing.T) {
 		t.Errorf("expected text charset plan '* Pro', got: %q", out)
 	}
 }
+
+func TestQuotaStableOrder5hBefore7d(t *testing.T) {
+	checkOrder := func(name string, p *schema.Payload, first, second string) {
+		t.Helper()
+		for _, st := range []string{"minimal", "powerline", "tui"} {
+			cfg := config.Default()
+			cfg.Style = st
+			out := stripANSI(Render(p, cfg))
+			i1 := strings.Index(out, first)
+			i2 := strings.Index(out, second)
+			if i1 < 0 || i2 < 0 || i1 >= i2 {
+				t.Errorf("%s style=%s expected %q before %q, got: %q", name, st, first, second, out)
+			}
+		}
+	}
+
+	// 7d lower remaining percentage than 5h: 5h must still appear first.
+	pLower7d := &schema.Payload{
+		Model: &schema.ModelInfo{ID: "gemini-4-neon", DisplayName: "Gemini 4 Neon"},
+		Quota: map[string]schema.QuotaBucket{
+			"gemini-weekly": {RemainingFraction: ptrF(0.68), ResetInSeconds: ptrI(435600)},
+			"gemini-5h":     {RemainingFraction: ptrF(0.90), ResetInSeconds: ptrI(15900)},
+		},
+		TerminalWidth: 120,
+	}
+	checkOrder("gemini-lower-7d", pLower7d, "gemini-5h:90%", "gemini-7d:68%")
+
+	// Generic 5h / weekly keys with lower weekly percentage: 5h must still appear first.
+	pGeneric := samplePayload(52, 120) // 5h=82%, weekly=64%
+	checkOrder("generic-lower-weekly", pGeneric, "5h:82%", "7d:64%")
+
+	// Reverse percentages (5h lower than 7d): 5h remains first.
+	pLower5h := &schema.Payload{
+		Model: &schema.ModelInfo{ID: "gemini-4-neon", DisplayName: "Gemini 4 Neon"},
+		Quota: map[string]schema.QuotaBucket{
+			"gemini-weekly": {RemainingFraction: ptrF(0.80), ResetInSeconds: ptrI(435600)},
+			"gemini-5h":     {RemainingFraction: ptrF(0.20), ResetInSeconds: ptrI(15900)},
+		},
+		TerminalWidth: 120,
+	}
+	checkOrder("gemini-lower-5h", pLower5h, "gemini-5h:20%", "gemini-7d:80%")
+}
