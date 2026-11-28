@@ -27,9 +27,21 @@ func TestParseHex(t *testing.T) {
 
 func TestBuiltinThemes(t *testing.T) {
 	names := Names()
-	if len(names) != 8 {
-		t.Fatalf("expected 8 built-in themes, got %d", len(names))
+	if len(names) != 18 {
+		t.Fatalf("expected 18 built-in themes, got %d", len(names))
 	}
+	lightExpected := map[string]bool{
+		"light":           true,
+		"catppuccin-latte": true,
+		"ayu-light":       true,
+		"rose-pine-dawn":  true,
+		"tokyo-night-day": true,
+		"gruvbox-light":   true,
+		"solarized-light": true,
+		"pastel-light":    true,
+	}
+	lightCount := 0
+	darkCount := 0
 	for _, n := range names {
 		if !Exists(n) {
 			t.Errorf("Exists(%q) = false", n)
@@ -38,6 +50,17 @@ func TestBuiltinThemes(t *testing.T) {
 		if th.Name != n {
 			t.Errorf("Get(%q).Name = %q", n, th.Name)
 		}
+		if th.IsLight != lightExpected[n] {
+			t.Errorf("Get(%q).IsLight = %v, want %v", n, th.IsLight, lightExpected[n])
+		}
+		if th.IsLight {
+			lightCount++
+		} else {
+			darkCount++
+		}
+	}
+	if lightCount != 8 || darkCount != 10 {
+		t.Errorf("expected 8 light and 10 dark themes, got light=%d dark=%d", lightCount, darkCount)
 	}
 	if !Exists("custom") {
 		t.Error("expected custom to be recognized by Exists")
@@ -47,6 +70,58 @@ func TestBuiltinThemes(t *testing.T) {
 	}
 	if got := Get("nonexistent"); got.Name != "dark" {
 		t.Errorf("expected fallback to dark, got %q", got.Name)
+	}
+}
+
+func TestThemeContrastAndTuiLegibility(t *testing.T) {
+	for _, n := range Names() {
+		th := Get(n)
+		allSegs := []struct {
+			name string
+			seg  SegmentColor
+		}{
+			{"Directory", th.Directory},
+			{"Git", th.Git},
+			{"Model", th.Model},
+			{"Context", th.Context},
+			{"ContextWarning", th.ContextWarning},
+			{"ContextCritical", th.ContextCritical},
+			{"Tokens", th.Tokens},
+			{"Quota", th.Quota},
+			{"State", th.State},
+			{"Subagents", th.Subagents},
+			{"Tasks", th.Tasks},
+			{"Artifacts", th.Artifacts},
+			{"Sandbox", th.Sandbox},
+		}
+		for _, item := range allSegs {
+			if dist := ColorDistance(item.seg.Fg, item.seg.Bg); dist < 80 {
+				t.Errorf("theme %q segment %s has low Fg/Bg distance: %.1f", n, item.name, dist)
+			}
+		}
+
+		terminalRef := RGB{30, 30, 30}
+		if th.IsLight {
+			terminalRef = RGB{240, 240, 240}
+		}
+		primarySegs := []struct {
+			name string
+			seg  SegmentColor
+		}{
+			{"Directory", th.Directory},
+			{"Git", th.Git},
+			{"Model", th.Model},
+			{"Context", th.Context},
+			{"State", th.State},
+			{"Tokens", th.Tokens},
+			{"Quota", th.Quota},
+		}
+		for _, item := range primarySegs {
+			resolved := th.TuiFg(item.seg)
+			if dist := ColorDistance(resolved, terminalRef); dist < 60 {
+				t.Errorf("theme %q primary segment %s TuiFg %v too close to terminalRef %v (dist=%.1f)", n, item.name, resolved, terminalRef, dist)
+			}
+		}
 	}
 }
 

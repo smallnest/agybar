@@ -14,6 +14,7 @@ func TestNormalizeStyle(t *testing.T) {
 	}{
 		{"minimal", "minimal", true},
 		{"powerline", "powerline", true},
+		{"starship", "starship", true},
 		{"capsule", "capsule", true},
 		{"pill", "capsule", true},
 		{"TUI", "tui", true},

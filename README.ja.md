@@ -28,8 +28,8 @@
 ## 主な機能
 
 - **依存関係ゼロ＆ミリ秒起動** — 単一の静的 Go バイナリ。`agy` の操作感を損なわず瞬時に描画します。
-- **4 つのビジュアルスタイル**（[`claude-powerline`](https://github.com/Owloops/claude-powerline) に着想）— `minimal`（デフォルト・連続カラーブロック）、`powerline`（Powerline `` セパレーター）、`capsule`（角丸カプセル `…`、旧 `pill` 互換）、`tui`（枠線付きダッシュボードパネル）。
-- **8 種類の 24-bit TrueColor テーマ + `custom`** — `dark`（デフォルト）、`light`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`catppuccin`、`mono`、さらに `colors` でセグメントごとの `#RRGGBB` カスタム配色が可能。
+- **5 つのビジュアルスタイル**（[`claude-powerline`](https://github.com/Owloops/claude-powerline) と [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline) に着想）— `minimal`（デフォルト・連続カラーブロック）、`powerline`（Powerline `` セパレーター）、`starship`（両端 `…` + 内側 ``）、`capsule`（角丸カプセル `…`、旧 `pill` 互換）、`tui`（枠線付きダッシュボードパネル）。
+- **18 種類の 24-bit TrueColor テーマ + `custom`** — ライト：`light`、`catppuccin-latte`、`ayu-light`、`rose-pine-dawn`、`tokyo-night-day`、`gruvbox-light`、`solarized-light`、`pastel-light`；ダーク：`dark`（デフォルト）、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`mono`、さらに `colors` でセグメントごとの `#RRGGBB` カスタム配色が可能。
 - **Unicode / ASCII 切替** — `unicode`（デフォルト）と `text`（`--charset=text`）に対応。
 - **3 種類のプログレスバー** — `blocks`（`▰▱`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`）。コンテキスト使用率 `75%` 以上で警告色、`90%` 以上で危険色と `→ /compact` を表示します。
 - **レスポンシブレイアウト** — `terminal_width` を検知し、広い画面では 2 行、狭いペイン（`<88` 桁）では自動的に 1 行のコンパクト表示へ切り替わります。
@@ -91,9 +91,9 @@ agybar setup
 ### CLI コマンド＆フラグ
 
 ```bash
-agybar preview                     # 全 4 スタイル・8 テーマ・高負荷警告・コンパクト表示をプレビュー
-agybar theme tokyo-night           # テーマ切替 (dark | light | nord | tokyo-night | rose-pine | gruvbox | catppuccin | mono | custom)
-agybar style powerline             # スタイル切替 (minimal | powerline | capsule | tui)
+agybar preview                     # 全 5 スタイル・18 テーマ・高負荷警告・コンパクト表示をプレビュー
+agybar theme catppuccin-latte      # テーマ切替 (light: light | catppuccin-latte | ayu-light | rose-pine-dawn | tokyo-night-day | gruvbox-light | solarized-light | pastel-light / dark: dark | catppuccin-mocha | catppuccin-macchiato | catppuccin-frappe | catppuccin | nord | tokyo-night | rose-pine | gruvbox | mono | custom)
+agybar style starship              # スタイル切替 (minimal | powerline | starship | capsule | tui)
 agybar charset unicode             # 文字セット切替 (unicode | text)
 agybar bar smooth                  # バー形式切替 (blocks | smooth | braille)
 agybar config                      # 現在の設定を表示

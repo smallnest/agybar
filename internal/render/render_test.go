@@ -127,6 +127,46 @@ func TestRenderPowerlineTransitionsAndNoBgResetLeak(t *testing.T) {
 	}
 }
 
+func TestRenderStarshipStyle(t *testing.T) {
+	p := samplePayload(93, 120)
+	for _, th := range []string{"catppuccin-latte", "catppuccin-mocha"} {
+		cfg := config.Default()
+		cfg.Style = "starship"
+		cfg.Theme = th
+
+		out := Render(p, cfg)
+		lines := strings.Split(out, "\n")
+		if len(lines) != 2 {
+			t.Fatalf("theme=%s expected 2 lines, got %d", th, len(lines))
+		}
+		for i, line := range lines {
+			if !strings.Contains(line, "\ue0b6") {
+				t.Errorf("theme=%s line %d missing leading capsule glyph: %q", th, i, line)
+			}
+			if !strings.Contains(line, "\ue0b0") {
+				t.Errorf("theme=%s line %d missing inner powerline glyph: %q", th, i, line)
+			}
+			if !strings.Contains(line, "\ue0b4") {
+				t.Errorf("theme=%s line %d missing trailing capsule glyph: %q", th, i, line)
+			}
+		}
+
+		parts := strings.Split(lines[0], "\ue0b0")
+		if len(parts) < 4 {
+			t.Fatalf("theme=%s expected at least 4 powerline segments on line 1, got %d", th, len(parts))
+		}
+		ctxSeg := parts[3]
+		resetIdx := strings.Index(ctxSeg, ansiReset)
+		compactIdx := strings.Index(ctxSeg, "/compact")
+		if compactIdx < 0 {
+			t.Fatalf("theme=%s expected /compact in context segment: %q", th, ctxSeg)
+		}
+		if resetIdx >= 0 && resetIdx < compactIdx {
+			t.Errorf("theme=%s context segment leaked ansiReset inside segment body before /compact: %q", th, ctxSeg)
+		}
+	}
+}
+
 func TestRenderCapsuleAndLegacyPill(t *testing.T) {
 	p := samplePayload(52, 120)
 

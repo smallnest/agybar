@@ -28,8 +28,8 @@
 ## 주요 기능
 
 - **무의존성 & 밀리초 단위 실행** — 단일 정적 Go 바이너리로 `agy`의 반응 속도를 전혀 저하시키지 않습니다.
-- **4가지 비주얼 스타일** ([`claude-powerline`](https://github.com/Owloops/claude-powerline) 스타일 영감) — `minimal`(기본, 연속 컬러 블록), `powerline`(사선 화살표 ``), `capsule`(둥근 캡슐 `…`, 기존 `pill` 호환), `tui`(테두리가 있는 대시보드 패널).
-- **8가지 24-bit TrueColor 테마 + `custom`** — `dark`(기본), `light`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `catppuccin`, `mono` 및 `colors`를 통한 세그먼트별 `#RRGGBB` 커스텀 지원.
+- **5가지 비주얼 스타일** ([`claude-powerline`](https://github.com/Owloops/claude-powerline) 및 [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline) 스타일 영감) — `minimal`(기본, 연속 컬러 블록), `powerline`(사선 화살표 ``), `starship`(양끝 둥근 캡 `…` + 내부 화살표 ``), `capsule`(둥근 캡슐 `…`, 기존 `pill` 호환), `tui`(테두리가 있는 대시보드 패널).
+- **18가지 24-bit TrueColor 테마 + `custom`** — 라이트: `light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`; 다크: `dark`(기본), `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono` 및 `colors`를 통한 세그먼트별 `#RRGGBB` 커스텀 지원.
 - **Unicode & ASCII 문자셋** — `unicode`(기본) 또는 `text`(`--charset=text`) 지원.
 - **3가지 프로그레스 바** — `blocks`(`▰▱`), `smooth`(`━╸─`), `braille`(`⣿⣤⣀`). 컨텍스트 사용량이 `75%` 이상이면 경고 색상, `90%` 이상이면 위험 색상과 `→ /compact`를 표시합니다.
 - **반응형 레이아웃** — `terminal_width`를 감지해 넓은 화면에서는 2줄, 좁은 창(`<88` 컬럼)에서는 자동으로 1줄 컴팩트 모드로 축소됩니다.
@@ -91,9 +91,9 @@ agybar setup
 ### CLI 명령어 및 플래그
 
 ```bash
-agybar preview                     # 4가지 스타일, 8가지 테마, 경고 표시, 컴팩트 모드 미리보기
-agybar theme tokyo-night           # 테마 변경 (dark | light | nord | tokyo-night | rose-pine | gruvbox | catppuccin | mono | custom)
-agybar style powerline             # 스타일 변경 (minimal | powerline | capsule | tui)
+agybar preview                     # 5가지 스타일, 18가지 테마, 경고 표시, 컴팩트 모드 미리보기
+agybar theme catppuccin-latte      # 테마 변경 (light: light | catppuccin-latte | ayu-light | rose-pine-dawn | tokyo-night-day | gruvbox-light | solarized-light | pastel-light / dark: dark | catppuccin-mocha | catppuccin-macchiato | catppuccin-frappe | catppuccin | nord | tokyo-night | rose-pine | gruvbox | mono | custom)
+agybar style starship              # 스타일 변경 (minimal | powerline | starship | capsule | tui)
 agybar charset unicode             # 문자셋 변경 (unicode | text)
 agybar bar smooth                  # 프로그레스 바 변경 (blocks | smooth | braille)
 agybar config                      # 현재 설정 확인

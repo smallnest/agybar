@@ -191,35 +191,60 @@ func buildCompactSegments(p *schema.Payload, cfg config.Config, th theme.Theme, 
 	return segs
 }
 
+func writeSegmentBody(b *strings.Builder, seg segment, pad string) {
+	b.WriteString(ansiBg(seg.color.Bg))
+	b.WriteString(ansiFg(seg.color.Fg))
+	if seg.color.Bold {
+		b.WriteString(ansiBoldOn)
+	}
+	b.WriteString(pad)
+	b.WriteString(seg.text)
+	b.WriteString(pad)
+	if seg.color.Bold {
+		b.WriteString(ansiBoldOff)
+	}
+}
+
+func renderPowerline(segs []segment, pad string, sym symbolSet, roundedCaps bool) string {
+	var b strings.Builder
+	if roundedCaps {
+		b.WriteString(ansiFg(segs[0].color.Bg))
+		b.WriteString(sym.capsuleLeft)
+		b.WriteString(ansiReset)
+	}
+	for i, seg := range segs {
+		writeSegmentBody(&b, seg, pad)
+		b.WriteString(ansiReset)
+		if i+1 < len(segs) {
+			b.WriteString(ansiBg(segs[i+1].color.Bg))
+			b.WriteString(ansiFg(seg.color.Bg))
+			b.WriteString(sym.powerlineRight)
+		} else {
+			b.WriteString(ansiFg(seg.color.Bg))
+			if roundedCaps {
+				b.WriteString(sym.capsuleRight)
+			} else {
+				b.WriteString(sym.powerlineRight)
+			}
+			b.WriteString(ansiReset)
+		}
+	}
+	return b.String()
+}
+
 func renderSegments(segs []segment, style string, padding int, sym symbolSet) string {
+	if len(segs) == 0 {
+		return ""
+	}
 	pad := strings.Repeat(" ", padding)
 	var b strings.Builder
 
 	switch style {
 	case "powerline":
-		for i, seg := range segs {
-			b.WriteString(ansiBg(seg.color.Bg))
-			b.WriteString(ansiFg(seg.color.Fg))
-			if seg.color.Bold {
-				b.WriteString(ansiBoldOn)
-			}
-			b.WriteString(pad)
-			b.WriteString(seg.text)
-			b.WriteString(pad)
-			if seg.color.Bold {
-				b.WriteString(ansiBoldOff)
-			}
-			b.WriteString(ansiReset)
-			if i+1 < len(segs) {
-				b.WriteString(ansiBg(segs[i+1].color.Bg))
-				b.WriteString(ansiFg(seg.color.Bg))
-				b.WriteString(sym.powerlineRight)
-			} else {
-				b.WriteString(ansiFg(seg.color.Bg))
-				b.WriteString(sym.powerlineRight)
-				b.WriteString(ansiReset)
-			}
-		}
+		return renderPowerline(segs, pad, sym, false)
+
+	case "starship":
+		return renderPowerline(segs, pad, sym, true)
 
 	case "capsule":
 		for i, seg := range segs {
@@ -230,17 +255,7 @@ func renderSegments(segs []segment, style string, padding int, sym symbolSet) st
 			b.WriteString(sym.capsuleLeft)
 			b.WriteString(ansiReset)
 
-			b.WriteString(ansiBg(seg.color.Bg))
-			b.WriteString(ansiFg(seg.color.Fg))
-			if seg.color.Bold {
-				b.WriteString(ansiBoldOn)
-			}
-			b.WriteString(pad)
-			b.WriteString(seg.text)
-			b.WriteString(pad)
-			if seg.color.Bold {
-				b.WriteString(ansiBoldOff)
-			}
+			writeSegmentBody(&b, seg, pad)
 			b.WriteString(ansiReset)
 
 			b.WriteString(ansiFg(seg.color.Bg))
@@ -250,17 +265,7 @@ func renderSegments(segs []segment, style string, padding int, sym symbolSet) st
 
 	default: // minimal
 		for _, seg := range segs {
-			b.WriteString(ansiBg(seg.color.Bg))
-			b.WriteString(ansiFg(seg.color.Fg))
-			if seg.color.Bold {
-				b.WriteString(ansiBoldOn)
-			}
-			b.WriteString(pad)
-			b.WriteString(seg.text)
-			b.WriteString(pad)
-			if seg.color.Bold {
-				b.WriteString(ansiBoldOff)
-			}
+			writeSegmentBody(&b, seg, pad)
 		}
 		b.WriteString(ansiReset)
 	}

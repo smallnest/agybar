@@ -11,8 +11,8 @@
 
 ## Features & CLI Commands
 
-- Styles (`agybar style <style>` or `--style=<style>`): `minimal` (default, contiguous colored blocks), `powerline` (slanted `` arrows), `capsule` (rounded `…` pills; legacy `pill` alias supported), `tui` (bordered multi-row panel).
-- Themes (`agybar theme <name>` or `--theme=<name>`): `dark` (default), `light`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `catppuccin`, `mono`, `custom` (with per-segment `#RRGGBB` hex overrides under `colors` in `~/.config/agybar/config.json`).
+- Styles (`agybar style <style>` or `--style=<style>`): `minimal` (default, contiguous colored blocks), `powerline` (slanted `` arrows), `starship` (rounded `…` outer caps with `` inner arrows), `capsule` (rounded `…` pills; legacy `pill` alias supported), `tui` (bordered multi-row panel).
+- Themes (`agybar theme <name>` or `--theme=<name>`): Light (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`), Dark (`dark` default, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono`), plus `custom` (with per-segment `#RRGGBB` hex overrides under `colors` in `~/.config/agybar/config.json`).
 - Charsets (`agybar charset <mode>` or `--charset=<mode>`): `unicode` (default), `text` (ASCII symbols).
 - Progress bars (`agybar bar <style>` or `--bar=<style>`): `blocks`, `smooth`, `braille`.
 - Directory styles (`--dir-style=<style>`): `short`, `basename`, `fish`, `full`.

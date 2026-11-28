@@ -28,8 +28,8 @@
 ## 核心特性
 
 - **零依赖、毫秒级启动** — 纯 Go 编译的单文件二进制，每次状态刷新仅需几毫秒，绝不卡顿 `agy`。
-- **4 种视觉风格**（参考 [`claude-powerline`](https://github.com/Owloops/claude-powerline) 设计）— `minimal`（默认，连续纯色块拼接）、`powerline`（经典斜角箭头 ``）、`capsule`（圆角胶囊 `…`，兼容旧 `pill` 别名）和 `tui`（带边框的仪表盘面板）。
-- **8 套内置 24-bit TrueColor 主题 + `custom`** — `dark`（默认）、`light`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`catppuccin`、`mono`，并支持通过 `colors` 按模块自定义 `#RRGGBB` 十六进制配色。
+- **5 种视觉风格**（参考 [`claude-powerline`](https://github.com/Owloops/claude-powerline) 与 [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline) 设计）— `minimal`（默认，连续纯色块拼接）、`powerline`（经典斜角箭头 ``）、`starship`（首尾圆角 `…` + 内部斜角箭头 ``）、`capsule`（圆角胶囊 `…`，兼容旧 `pill` 别名）和 `tui`（带边框的仪表盘面板）。
+- **18 套内置 24-bit TrueColor 主题 + `custom`** — 浅色主题：`light`、`catppuccin-latte`、`ayu-light`、`rose-pine-dawn`、`tokyo-night-day`、`gruvbox-light`、`solarized-light`、`pastel-light`；深色主题：`dark`（默认）、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`mono`，并支持通过 `colors` 按模块自定义 `#RRGGBB` 十六进制配色。
 - **Unicode 与 ASCII 字符集** — 支持 `unicode`（默认）和 `text`（`--charset=text` 适配无 Nerd Font 的终端）。
 - **3 种进度条样式** — `blocks`（`▰▱`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`），上下文占用超过 `75%` 自动切换告警色块、超过 `90%` 切换高危色块并提示 `→ /compact`。
 - **真正的响应式布局** — 读取 `terminal_width`，宽屏优雅展示双行，窄屏（`<88` 列）自动折叠为紧凑单行，不换行炸版。
@@ -97,10 +97,10 @@ agybar setup
 
 | 命令 / 参数 | 说明 |
 | :--- | :--- |
-| `agybar preview` | 在终端预览全部 4 种风格、8 套主题、高占用告警与窄屏模式 |
+| `agybar preview` | 在终端预览全部 5 种风格、18 套主题、高占用告警与窄屏模式 |
 | `agybar setup` | 自动配置 `~/.gemini/antigravity-cli/settings.json`（支持 `--settings`、`--bin`） |
-| `agybar theme <name>` | 持久化切换主题：`dark`、`light`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`catppuccin`、`mono`、`custom` |
-| `agybar style <style>` | 持久化切换风格：`minimal`、`powerline`、`capsule`（兼容 `pill`）、`tui` |
+| `agybar theme <name>` | 持久化切换主题：浅色（`light`、`catppuccin-latte`、`ayu-light`、`rose-pine-dawn`、`tokyo-night-day`、`gruvbox-light`、`solarized-light`、`pastel-light`）、深色（`dark`、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`mono`）或 `custom` |
+| `agybar style <style>` | 持久化切换风格：`minimal`、`powerline`、`starship`、`capsule`（兼容 `pill`）、`tui` |
 | `agybar charset <mode>` | 持久化切换字符集：`unicode` 或 `text` |
 | `agybar bar <style>` | 持久化切换进度条：`blocks`、`smooth`、`braille` |
 | `agybar config` | 查看当前生效配置与配置文件路径 |

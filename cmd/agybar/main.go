@@ -280,7 +280,7 @@ func runPreview(cfg config.Config, styleFlag string) {
 		fmt.Println()
 	}
 
-	themePreviewStyle := "powerline"
+	themePreviewStyle := "starship"
 	if styleFlag != "" {
 		themePreviewStyle = cfg.Style
 	}
@@ -289,7 +289,11 @@ func runPreview(cfg config.Config, styleFlag string) {
 		c := cfg
 		c.Theme = th
 		c.Style = themePreviewStyle
-		fmt.Printf("\x1b[2m── theme: %s ──\x1b[0m\n", th)
+		tag := ""
+		if theme.Get(th).IsLight {
+			tag = " (light)"
+		}
+		fmt.Printf("\x1b[2m── theme: %s%s ──\x1b[0m\n", th, tag)
 		fmt.Println(render.Render(demoNormal, c))
 		fmt.Println()
 	}
@@ -453,15 +457,15 @@ Usage:
   agybar preview [flags]                Preview all styles, themes, and responsive layouts
   agybar setup [flags]                  Configure ~/.gemini/antigravity-cli/settings.json
   agybar theme <name>                   Set persistent theme
-  agybar style <style>                  Set persistent style (minimal | powerline | capsule | tui)
+  agybar style <style>                  Set persistent style (minimal | powerline | starship | capsule | tui)
   agybar charset <unicode|text>         Set persistent charset
   agybar bar <blocks|smooth|braille>    Set persistent progress bar style
   agybar config                         Show active configuration
   agybar version                        Print version
 
 Flags (override config file & env vars):
-  --theme <name>          dark (default), light, nord, tokyo-night, rose-pine, gruvbox, catppuccin, mono, custom
-  --style <style>         minimal (default), powerline, capsule, tui
+  --theme <name>          %s, custom
+  --style <style>         minimal (default), powerline, starship, capsule, tui
   --charset <charset>     unicode (default), text
   --bar <style>           blocks (default), smooth, braille
   --dir-style <style>     short (default), basename, fish, full
@@ -479,5 +483,5 @@ Environment Variables:
   AGYBAR_DIR_STYLE        Override directory display style
   AGYBAR_CONFIG           Custom config file path
   AGYBAR_DEBUG=1          Dump raw stdin JSON to /tmp/agybar-last-payload.json
-`, version)
+`, version, strings.Join(theme.Names(), ", "))
 }

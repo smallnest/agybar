@@ -16,8 +16,8 @@ type SegmentColorConfig struct {
 
 // Config controls the appearance and enabled modules of agybar.
 type Config struct {
-	Theme      string                        `json:"theme"`            // dark | light | nord | tokyo-night | rose-pine | gruvbox | catppuccin | mono | custom
-	Style      string                        `json:"style"`            // minimal | powerline | capsule | tui (pill aliases capsule)
+	Theme      string                        `json:"theme"`            // built-in theme name (e.g. dark, light, catppuccin-latte, ...) or custom
+	Style      string                        `json:"style"`            // minimal | powerline | starship | capsule | tui (pill aliases capsule)
 	Charset    string                        `json:"charset"`          // unicode | text
 	BarStyle   string                        `json:"bar_style"`        // blocks | smooth | braille
 	DirStyle   string                        `json:"dir_style"`        // short | basename | fish | full
@@ -59,7 +59,7 @@ func (c Config) EffectivePadding() int {
 
 // ValidStyles returns supported visual style names in display order.
 func ValidStyles() []string {
-	return []string{"minimal", "powerline", "capsule", "tui"}
+	return []string{"minimal", "powerline", "starship", "capsule", "tui"}
 }
 
 // ValidCharsets returns supported character set modes.
@@ -84,6 +84,8 @@ func NormalizeStyle(s string) (string, bool) {
 		return "minimal", true
 	case "powerline":
 		return "powerline", true
+	case "starship":
+		return "starship", true
 	case "capsule", "pill":
 		return "capsule", true
 	case "tui":

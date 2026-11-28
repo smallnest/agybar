@@ -20,8 +20,8 @@ When the user asks to **enable**, **activate**, or **set up** `agybar`:
 
 ## Common Customization Commands
 - Preview all styles and themes: `agybar preview`
-- Switch theme (`dark`, `light`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `catppuccin`, `mono`, `custom`): `agybar theme <name>`
-- Switch style (`minimal`, `powerline`, `capsule`, `tui`; legacy `pill` aliases `capsule`): `agybar style <style>`
+- Switch theme (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`, `dark`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono`, `custom`): `agybar theme <name>`
+- Switch style (`minimal`, `powerline`, `starship`, `capsule`, `tui`; legacy `pill` aliases `capsule`): `agybar style <style>`
 - Switch charset (`unicode`, `text`): `agybar charset <mode>`
 - Switch progress bar (`blocks`, `smooth`, `braille`): `agybar bar <bar>`
 - Inspect current config: `agybar config`
