@@ -28,10 +28,10 @@ Options:
   --version vX.Y.Z      install a specific release (default: latest)
   --dir DIR             install directory (default: ~/.local/bin)
   --settings PATH       agy settings.json path (default: ~/.gemini/antigravity-cli/settings.json)
-  --theme NAME          persist initial theme (dark, light, catppuccin-latte, ayu-light, rose-pine-dawn, tokyo-night-day, gruvbox-light, solarized-light, pastel-light, catppuccin-mocha, catppuccin-macchiato, catppuccin-frappe, catppuccin, nord, tokyo-night, rose-pine, gruvbox, mono)
-  --style STYLE         persist initial style (minimal, powerline, starship, capsule, tui)
+  --theme NAME          persist initial theme (dark, light, catppuccin-latte, ayu-light, rose-pine-dawn, tokyo-night-day, gruvbox-light, solarized-light, pastel-light, catppuccin-mocha, catppuccin-macchiato, catppuccin-frappe, catppuccin, nord, tokyo-night, rose-pine, gruvbox, everforest, mono)
+  --style STYLE         persist initial style (minimal, powerline, starship, badge, capsule, tui)
   --charset MODE        persist initial charset (unicode, text)
-  --bar STYLE           persist initial progress bar (blocks, smooth, braille)
+  --bar STYLE           persist initial progress bar (blocks, smooth, braille, slider, dots, micro)
   --dir-style STYLE     persist initial directory format (short, basename, fish, full)
   --local               build from the local Go repository instead of downloading a release
   --no-settings         install the binary only without modifying settings.json

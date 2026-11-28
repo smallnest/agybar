@@ -11,7 +11,7 @@ func TestParseArgs(t *testing.T) {
 		"--theme=tokyo-night",
 		"--style", "powerline",
 		"--charset=text",
-		"--bar", "smooth",
+		"--bar", "slider",
 		"--dir-style=fish",
 		"--config", "/tmp/cfg.json",
 		"--settings=/tmp/settings.json",
@@ -22,7 +22,7 @@ func TestParseArgs(t *testing.T) {
 		t.Fatalf("parseArgs failed: %v", err)
 	}
 	if opts.theme != "tokyo-night" || opts.style != "powerline" || opts.charset != "text" ||
-		opts.barStyle != "smooth" || opts.dirStyle != "fish" || opts.configPath != "/tmp/cfg.json" ||
+		opts.barStyle != "slider" || opts.dirStyle != "fish" || opts.configPath != "/tmp/cfg.json" ||
 		opts.settingsPath != "/tmp/settings.json" || opts.binPath != "/usr/local/bin/agybar" {
 		t.Fatalf("unexpected parsed flags: %+v", opts)
 	}
@@ -41,14 +41,15 @@ func TestParseArgs(t *testing.T) {
 func TestResolveConfigPrecedence(t *testing.T) {
 	tmp := t.TempDir()
 	cfgPath := filepath.Join(tmp, "config.json")
-	if err := os.WriteFile(cfgPath, []byte(`{"theme":"nord","style":"minimal","charset":"unicode"}`), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte(`{"theme":"nord","style":"minimal","charset":"unicode","bar_style":"blocks"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Setenv("AGYBAR_THEME", "gruvbox")
 	t.Setenv("AGYBAR_STYLE", "capsule")
+	t.Setenv("AGYBAR_BAR_STYLE", "dots")
 
-	opts, err := parseArgs([]string{"--config", cfgPath, "--theme=rose-pine", "--style", "tui"})
+	opts, err := parseArgs([]string{"--config", cfgPath, "--theme=everforest", "--style", "badge", "--bar=slider"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +57,8 @@ func TestResolveConfigPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolveConfig failed: %v", err)
 	}
-	if cfg.Theme != "rose-pine" || cfg.Style != "tui" {
-		t.Errorf("CLI flags should override env and file; got theme=%q style=%q", cfg.Theme, cfg.Style)
+	if cfg.Theme != "everforest" || cfg.Style != "badge" || cfg.BarStyle != "slider" {
+		t.Errorf("CLI flags should override env and file; got theme=%q style=%q bar=%q", cfg.Theme, cfg.Style, cfg.BarStyle)
 	}
 
 	// Legacy pill alias via CLI flag

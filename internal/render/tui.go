@@ -30,7 +30,7 @@ func renderTUI(p *schema.Payload, cfg config.Config, th theme.Theme, sym symbolS
 	var rows []string
 
 	// 1. Top title bar
-	rows = append(rows, tuiTitleBar(p, th, sym, b, innerWidth))
+	rows = append(rows, tuiTitleBar(p, cfg, th, sym, b, innerWidth, compact))
 
 	// 2. Context row
 	if ctxRow := tuiContextRow(p, cfg, th, sym, contentWidth, compact); ctxRow != "" {
@@ -82,14 +82,29 @@ func renderTUI(p *schema.Payload, cfg config.Config, th theme.Theme, sym symbolS
 	return strings.Join(rows, "\n")
 }
 
-func tuiTitleBar(p *schema.Payload, th theme.Theme, sym symbolSet, b boxChars, innerWidth int) string {
+func tuiTitleBar(p *schema.Payload, cfg config.Config, th theme.Theme, sym symbolSet, b boxChars, innerWidth int, compact bool) string {
 	leftPart := ""
 	if mod := formatModelPlain(p, sym, false); mod != "" {
 		leftPart = " " + fgBold(th.TuiFg(th.Model), mod) + " "
 	}
-	rightPart := ""
+
+	var rightTokens []string
+	if !compact && cfg.ShowPlan {
+		if plan := formatPlanPlain(p, sym); plan != "" {
+			rightTokens = append(rightTokens, fg(th.TuiFg(th.Plan), plan))
+		}
+	}
 	if st := formatStatePlain(p.AgentState, sym, false); st != "" {
-		rightPart = " " + fg(th.TuiFg(th.State), st) + " "
+		rightTokens = append(rightTokens, fg(th.TuiFg(th.State), st))
+	}
+	if compact {
+		if icon, label, kind, ok := cycleModeInfo(p.CycleMode, sym, true); ok {
+			rightTokens = append(rightTokens, fg(th.ModeTuiColor(kind), icon+" "+label))
+		}
+	}
+	rightPart := ""
+	if len(rightTokens) > 0 {
+		rightPart = " " + strings.Join(rightTokens, " "+fg(th.Muted, sym.dot)+" ") + " "
 	}
 
 	leftLen := visibleLen(leftPart)
@@ -165,7 +180,7 @@ func tuiContextRow(p *schema.Payload, cfg config.Config, th theme.Theme, sym sym
 
 	suffix := pctStr
 	if !compact && p.ContextWindow != nil && p.ContextWindow.ContextWindowSize > 0 {
-		used := p.ContextWindow.TotalInputTokens + p.ContextWindow.TotalOutputTokens
+		used := p.ContextWindow.EffectiveUsedTokens()
 		if used > 0 {
 			suffix += " " + fg(th.Muted, fmt.Sprintf("(%s/%s)", formatCount(used), formatCount(p.ContextWindow.ContextWindowSize)))
 		}
@@ -239,6 +254,9 @@ func tuiBottomRight(p *schema.Payload, th theme.Theme, sym symbolSet) string {
 	}
 	if p.Sandbox != nil && p.Sandbox.Enabled {
 		parts = append(parts, fg(th.Muted, sym.sandbox+" sandbox"))
+	}
+	if icon, label, kind, ok := cycleModeInfo(p.CycleMode, sym, false); ok {
+		parts = append(parts, fg(th.ModeTuiColor(kind), icon+" "+label))
 	}
 	return strings.Join(parts, " "+fg(th.Muted, sym.dot)+" ")
 }

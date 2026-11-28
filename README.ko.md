@@ -28,12 +28,13 @@
 ## 주요 기능
 
 - **무의존성 & 밀리초 단위 실행** — 단일 정적 Go 바이너리로 `agy`의 반응 속도를 전혀 저하시키지 않습니다.
-- **5가지 비주얼 스타일** ([`claude-powerline`](https://github.com/Owloops/claude-powerline) 및 [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline) 스타일 영감) — `minimal`(기본, 연속 컬러 블록), `powerline`(사선 화살표 ``), `starship`(양끝 둥근 캡 `…` + 내부 화살표 ``), `capsule`(둥근 캡슐 `…`, 기존 `pill` 호환), `tui`(테두리가 있는 대시보드 패널).
-- **18가지 24-bit TrueColor 테마 + `custom`** — 라이트: `light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`; 다크: `dark`(기본), `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono` 및 `colors`를 통한 세그먼트별 `#RRGGBB` 커스텀 지원.
+- **6가지 비주얼 스타일** ([`claude-powerline`](https://github.com/Owloops/claude-powerline) 및 [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline) 스타일 영감) — `minimal`(기본, 연속 컬러 블록), `powerline`(사선 화살표 ``), `starship`(양끝 둥근 캡 `…` + 내부 화살표 ``), `badge`(Nerd Font 없이도 동작하는 범용 컬러 배지), `capsule`(둥근 캡슐 `…`, 기존 `pill` 호환), `tui`(테두리가 있는 대시보드 패널).
+- **19가지 24-bit TrueColor 테마 + `custom`** — 라이트: `light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`; 다크: `dark`(기본), `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `everforest`, `mono` 및 `colors`를 통한 세그먼트별 `#RRGGBB` 커스텀과 macOS Apple Terminal용 256색 자동 폴백 지원.
 - **Unicode & ASCII 문자셋** — `unicode`(기본) 또는 `text`(`--charset=text`) 지원.
-- **3가지 프로그레스 바** — `blocks`(`▰▱`), `smooth`(`━╸─`), `braille`(`⣿⣤⣀`). 컨텍스트 사용량이 `75%` 이상이면 경고 색상, `90%` 이상이면 위험 색상과 `→ /compact`를 표시합니다.
+- **6가지 프로그레스 바** — `blocks`(`▰`), `smooth`(`━╸─`), `braille`(`⣿⣤⣀`), `slider`(`──•──`), `dots`(`•`), `micro`(`▪`). 컨텍스트 사용량이 `75%` 이상이면 경고 색상, `90%` 이상이면 위험 색상과 `→ /compact`를 표시합니다.
 - **반응형 레이아웃** — `terminal_width`를 감지해 넓은 화면에서는 2줄, 좁은 창(`<88` 컬럼)에서는 자동으로 1줄 컴팩트 모드로 축소됩니다.
 - **오버라이드 우선순위** — `CLI 플래그 > 환경 변수 > 설정 파일 > 기본값`.
+- **풍부한 `agy` 상태 표시줄 정보** — 로컬 stdin JSON만 읽으며(네트워크 전송 없음) 작업 디렉터리, Git 브랜치(로컬 Git 폴백 지원), 모델/추론 강도, 컨텍스트 사용량, 쿼터 잔량, 구독 플랜(`plan_tier`), 에이전트 상태 및 실행 모드(`plan` / `auto` / `accept-edits`)를 표시합니다.
 
 ---
 
@@ -91,16 +92,16 @@ agybar setup
 ### CLI 명령어 및 플래그
 
 ```bash
-agybar preview                     # 5가지 스타일, 18가지 테마, 경고 표시, 컴팩트 모드 미리보기
-agybar theme catppuccin-latte      # 테마 변경 (light: light | catppuccin-latte | ayu-light | rose-pine-dawn | tokyo-night-day | gruvbox-light | solarized-light | pastel-light / dark: dark | catppuccin-mocha | catppuccin-macchiato | catppuccin-frappe | catppuccin | nord | tokyo-night | rose-pine | gruvbox | mono | custom)
-agybar style starship              # 스타일 변경 (minimal | powerline | starship | capsule | tui)
+agybar preview                     # 6가지 스타일, 19가지 테마, 6가지 바 형식, 경고 표시, 컴팩트 모드 미리보기
+agybar theme catppuccin-latte      # 테마 변경 (light: light | catppuccin-latte | ayu-light | rose-pine-dawn | tokyo-night-day | gruvbox-light | solarized-light | pastel-light / dark: dark | catppuccin-mocha | catppuccin-macchiato | catppuccin-frappe | catppuccin | nord | tokyo-night | rose-pine | gruvbox | everforest | mono | custom)
+agybar style starship              # 스타일 변경 (minimal | powerline | starship | badge | capsule | tui)
 agybar charset unicode             # 문자셋 변경 (unicode | text)
-agybar bar smooth                  # 프로그레스 바 변경 (blocks | smooth | braille)
+agybar bar slider                  # 프로그레스 바 변경 (blocks | smooth | braille | slider | dots | micro)
 agybar config                      # 현재 설정 확인
 agybar --style=capsule --theme=nord  # 인라인 플래그로 즉시 덮어쓰기
 ```
 
-환경 변수(`AGYBAR_THEME`, `AGYBAR_STYLE`, `AGYBAR_CHARSET`, `AGYBAR_BAR_STYLE`, `AGYBAR_DIR_STYLE`, `AGYBAR_CONFIG`)도 지원합니다. 설정은 `~/.config/agybar/config.json`에 저장됩니다.
+환경 변수(`AGYBAR_THEME`, `AGYBAR_STYLE`, `AGYBAR_CHARSET`, `AGYBAR_BAR_STYLE`, `AGYBAR_DIR_STYLE`, `AGYBAR_COLOR`, `AGYBAR_CONFIG`)도 지원합니다. 설정은 `~/.config/agybar/config.json`에 저장됩니다.
 
 ---
 

@@ -1,6 +1,6 @@
 # agybar
 
-> agybar is a fast, aesthetic, zero-dependency Go powerline statusline and real-time usage/quota bar for Google Antigravity CLI (`agy`), inspired by `Owloops/claude-powerline`. It reads `agy` statusLine JSON telemetry from stdin and renders workspace directory, Git branch/dirty status, model & effort info, context window progress bars with warning/critical thresholds, token counts, 5h/7d quota buckets with reset countdowns, agent state, active subagents, tasks, artifacts, and sandbox indicators in milliseconds.
+> agybar is a fast, aesthetic, zero-dependency Go powerline statusline and real-time usage/quota bar for Google Antigravity CLI (`agy`), inspired by `Owloops/claude-powerline`. It reads `agy` statusLine JSON from stdin—local process input, not network telemetry—and renders workspace directory, Git branch/dirty status (with local Git fallback), model & effort info, context window progress bars with warning/critical thresholds, token counts, 5h/7d quota buckets with reset countdowns, subscription plan tier (`plan_tier`), agent state, active subagents, tasks, artifacts, sandbox indicators, and execution mode (`plan`/`auto`/`accept-edits`) in milliseconds. agybar has no network or analytics code and never uploads or stores this data.
 
 ## Installation
 
@@ -11,10 +11,10 @@
 
 ## Features & CLI Commands
 
-- Styles (`agybar style <style>` or `--style=<style>`): `minimal` (default, contiguous colored blocks), `powerline` (slanted `` arrows), `starship` (rounded `…` outer caps with `` inner arrows), `capsule` (rounded `…` pills; legacy `pill` alias supported), `tui` (bordered multi-row panel).
-- Themes (`agybar theme <name>` or `--theme=<name>`): Light (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`), Dark (`dark` default, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono`), plus `custom` (with per-segment `#RRGGBB` hex overrides under `colors` in `~/.config/agybar/config.json`).
+- Styles (`agybar style <style>` or `--style=<style>`): `minimal` (default, contiguous colored blocks), `powerline` (slanted `` arrows), `starship` (rounded `…` outer caps with `` inner arrows), `badge` (universal space-separated colored badges), `capsule` (rounded `…` pills; legacy `pill` alias supported), `tui` (bordered multi-row panel).
+- Themes (`agybar theme <name>` or `--theme=<name>`): Light (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`), Dark (`dark` default, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `everforest`, `mono`), plus `custom` (with per-segment `#RRGGBB` hex overrides under `colors` in `~/.config/agybar/config.json`). Automatic 256-color fallback on macOS Apple Terminal (`AGYBAR_COLOR=truecolor|256`).
 - Charsets (`agybar charset <mode>` or `--charset=<mode>`): `unicode` (default), `text` (ASCII symbols).
-- Progress bars (`agybar bar <style>` or `--bar=<style>`): `blocks`, `smooth`, `braille`.
+- Progress bars (`agybar bar <style>` or `--bar=<style>`): `blocks`, `smooth`, `braille`, `slider`, `dots`, `micro`.
 - Directory styles (`--dir-style=<style>`): `short`, `basename`, `fish`, `full`.
 - Responsive layout: 2-line layout on wide terminals, automatically collapsing to 1 compact line when `terminal_width < 88`.
 - Preview & config: `agybar preview`, `agybar config`, `agybar version`.

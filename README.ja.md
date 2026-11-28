@@ -28,12 +28,13 @@
 ## 主な機能
 
 - **依存関係ゼロ＆ミリ秒起動** — 単一の静的 Go バイナリ。`agy` の操作感を損なわず瞬時に描画します。
-- **5 つのビジュアルスタイル**（[`claude-powerline`](https://github.com/Owloops/claude-powerline) と [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline) に着想）— `minimal`（デフォルト・連続カラーブロック）、`powerline`（Powerline `` セパレーター）、`starship`（両端 `…` + 内側 ``）、`capsule`（角丸カプセル `…`、旧 `pill` 互換）、`tui`（枠線付きダッシュボードパネル）。
-- **18 種類の 24-bit TrueColor テーマ + `custom`** — ライト：`light`、`catppuccin-latte`、`ayu-light`、`rose-pine-dawn`、`tokyo-night-day`、`gruvbox-light`、`solarized-light`、`pastel-light`；ダーク：`dark`（デフォルト）、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`mono`、さらに `colors` でセグメントごとの `#RRGGBB` カスタム配色が可能。
+- **6 つのビジュアルスタイル**（[`claude-powerline`](https://github.com/Owloops/claude-powerline) と [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline) に着想）— `minimal`（デフォルト・連続カラーブロック）、`powerline`（Powerline `` セパレーター）、`starship`（両端 `…` + 内側 ``）、`badge`（Nerd Font 不要の汎用カラーバッジ）、`capsule`（角丸カプセル `…`、旧 `pill` 互換）、`tui`（枠線付きダッシュボードパネル）。
+- **19 種類の 24-bit TrueColor テーマ + `custom`** — ライト：`light`、`catppuccin-latte`、`ayu-light`、`rose-pine-dawn`、`tokyo-night-day`、`gruvbox-light`、`solarized-light`、`pastel-light`；ダーク：`dark`（デフォルト）、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin`、`nord`、`tokyo-night`、`rose-pine`、`gruvbox`、`everforest`、`mono`、さらに `colors` でセグメントごとの `#RRGGBB` カスタム配色と Apple Terminal 向け 256 色自動フォールバックに対応。
 - **Unicode / ASCII 切替** — `unicode`（デフォルト）と `text`（`--charset=text`）に対応。
-- **3 種類のプログレスバー** — `blocks`（`▰▱`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`）。コンテキスト使用率 `75%` 以上で警告色、`90%` 以上で危険色と `→ /compact` を表示します。
+- **6 種類のプログレスバー** — `blocks`（`▰`）、`smooth`（`━╸─`）、`braille`（`⣿⣤⣀`）、`slider`（`──•──`）、`dots`（`•`）、`micro`（`▪`）。コンテキスト使用率 `75%` 以上で警告色、`90%` 以上で危険色と `→ /compact` を表示します。
 - **レスポンシブレイアウト** — `terminal_width` を検知し、広い画面では 2 行、狭いペイン（`<88` 桁）では自動的に 1 行のコンパクト表示へ切り替わります。
 - **優先順位** — `CLI フラグ > 環境変数 > 設定ファイル > デフォルト`。
+- **豊富な `agy` ステータスライン情報** — ローカル stdin JSON のみを読み取り（外部送信なし）、ワークスペースパス、Git ブランチ（ローカル Git フォールバック対応）、モデル・推論強度、コンテキスト使用率とトークン数、クォータ残量、サブスクリプションプラン（`plan_tier`）、エージェント状態、実行モード（`plan` / `auto` / `accept-edits`）を表示します。
 
 ---
 
@@ -91,16 +92,16 @@ agybar setup
 ### CLI コマンド＆フラグ
 
 ```bash
-agybar preview                     # 全 5 スタイル・18 テーマ・高負荷警告・コンパクト表示をプレビュー
-agybar theme catppuccin-latte      # テーマ切替 (light: light | catppuccin-latte | ayu-light | rose-pine-dawn | tokyo-night-day | gruvbox-light | solarized-light | pastel-light / dark: dark | catppuccin-mocha | catppuccin-macchiato | catppuccin-frappe | catppuccin | nord | tokyo-night | rose-pine | gruvbox | mono | custom)
-agybar style starship              # スタイル切替 (minimal | powerline | starship | capsule | tui)
+agybar preview                     # 全 6 スタイル・19 テーマ・6 バー形式・高負荷警告・コンパクト表示をプレビュー
+agybar theme catppuccin-latte      # テーマ切替 (light: light | catppuccin-latte | ayu-light | rose-pine-dawn | tokyo-night-day | gruvbox-light | solarized-light | pastel-light / dark: dark | catppuccin-mocha | catppuccin-macchiato | catppuccin-frappe | catppuccin | nord | tokyo-night | rose-pine | gruvbox | everforest | mono | custom)
+agybar style starship              # スタイル切替 (minimal | powerline | starship | badge | capsule | tui)
 agybar charset unicode             # 文字セット切替 (unicode | text)
-agybar bar smooth                  # バー形式切替 (blocks | smooth | braille)
+agybar bar slider                  # バー形式切替 (blocks | smooth | braille | slider | dots | micro)
 agybar config                      # 現在の設定を表示
 agybar --style=capsule --theme=nord  # インラインフラグで上書き
 ```
 
-環境変数（`AGYBAR_THEME`、`AGYBAR_STYLE`、`AGYBAR_CHARSET`、`AGYBAR_BAR_STYLE`、`AGYBAR_DIR_STYLE`、`AGYBAR_CONFIG`）にも対応しています。設定ファイルは `~/.config/agybar/config.json` に保存されます。
+環境変数（`AGYBAR_THEME`、`AGYBAR_STYLE`、`AGYBAR_CHARSET`、`AGYBAR_BAR_STYLE`、`AGYBAR_DIR_STYLE`、`AGYBAR_COLOR`、`AGYBAR_CONFIG`）にも対応しています。設定ファイルは `~/.config/agybar/config.json` に保存されます。
 
 ---
 

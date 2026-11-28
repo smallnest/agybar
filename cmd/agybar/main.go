@@ -12,6 +12,7 @@ import (
 	"github.com/smallnest/agybar/internal/schema"
 	"github.com/smallnest/agybar/internal/settings"
 	"github.com/smallnest/agybar/internal/theme"
+	"github.com/smallnest/agybar/internal/vcs"
 )
 
 var version = "0.3.0"
@@ -110,8 +111,8 @@ func applyOptionOverrides(cfg *config.Config, opts cliOptions) error {
 		cfg.Charset = norm
 	}
 	if opts.barStyle != "" {
-		bs := strings.ToLower(strings.TrimSpace(opts.barStyle))
-		if bs != "blocks" && bs != "smooth" && bs != "braille" {
+		bs, ok := config.NormalizeBarStyle(opts.barStyle)
+		if !ok {
 			return fmt.Errorf("unknown bar style %q (available: %s)", opts.barStyle, strings.Join(config.ValidBarStyles(), ", "))
 		}
 		cfg.BarStyle = bs
@@ -211,6 +212,8 @@ func runStatusLine(cfg config.Config) {
 		return
 	}
 
+	payload.VCS = vcs.Resolve(payload.VCS, payload.EffectiveDir())
+
 	fmt.Println(render.Render(payload, cfg))
 }
 
@@ -221,6 +224,8 @@ func runPreview(cfg config.Config, styleFlag string) {
 	demoNormal := &schema.Payload{
 		CWD:        "/Users/presence/code/github/agybar",
 		AgentState: "thinking",
+		CycleMode:  "auto",
+		PlanTier:   "Pro",
 		Model: &schema.ModelInfo{
 			ID:          "gemini-4-neon",
 			DisplayName: "Gemini 4 Neon",
@@ -245,6 +250,8 @@ func runPreview(cfg config.Config, styleFlag string) {
 	demoHigh := &schema.Payload{
 		CWD:        "/Users/presence/code/github/agybar",
 		AgentState: "tool_use",
+		CycleMode:  "plan",
+		PlanTier:   "Ultra",
 		Model: &schema.ModelInfo{
 			ID:          "claude-sonnet",
 			DisplayName: "Claude Sonnet",
@@ -304,6 +311,18 @@ func runPreview(cfg config.Config, styleFlag string) {
 
 	fmt.Printf("\x1b[2m── compact mode (narrow terminal <88 cols) · theme: %s · style: %s ──\x1b[0m\n", cfg.Theme, cfg.Style)
 	fmt.Println(render.Render(&demoNarrow, cfg))
+	fmt.Println()
+
+	fmt.Printf("\x1b[1mProgress Bar Styles (theme: %s)\x1b[0m\n", cfg.Theme)
+	pal := theme.Get(cfg.Theme)
+	for _, bs := range render.BarStyleNames() {
+		fmt.Printf("  %-8s %s 4%%   %s 52%%   %s 93%%\n",
+			bs,
+			render.ProgressBar(4, 10, bs, cfg.Charset, pal),
+			render.ProgressBar(52, 10, bs, cfg.Charset, pal),
+			render.ProgressBar(93, 10, bs, cfg.Charset, pal),
+		)
+	}
 	fmt.Println()
 }
 
@@ -408,9 +427,9 @@ func runSetBar(args []string) {
 		fmt.Printf("Available bar styles: %s\n", strings.Join(config.ValidBarStyles(), ", "))
 		return
 	}
-	bs := strings.ToLower(strings.TrimSpace(args[0]))
-	if bs != "blocks" && bs != "smooth" && bs != "braille" {
-		fmt.Fprintf(os.Stderr, "Unknown bar style %q. Available: %s\n", bs, strings.Join(config.ValidBarStyles(), ", "))
+	bs, ok := config.NormalizeBarStyle(args[0])
+	if !ok {
+		fmt.Fprintf(os.Stderr, "Unknown bar style %q. Available: %s\n", strings.TrimSpace(args[0]), strings.Join(config.ValidBarStyles(), ", "))
 		os.Exit(1)
 	}
 	cfg := config.LoadFileOnly()
@@ -445,6 +464,7 @@ func runShowConfig(opts cliOptions) {
 	fmt.Printf("  padding:     %d\n", cfg.EffectivePadding())
 	fmt.Printf("  show_tokens: %v\n", cfg.ShowTokens)
 	fmt.Printf("  show_quota:  %v\n", cfg.ShowQuota)
+	fmt.Printf("  show_plan:   %v\n", cfg.ShowPlan)
 	fmt.Printf("  show_second: %v\n", cfg.ShowSecond)
 	fmt.Printf("  compact_at:  %d\n", cfg.CompactAt)
 }
@@ -457,17 +477,17 @@ Usage:
   agybar preview [flags]                Preview all styles, themes, and responsive layouts
   agybar setup [flags]                  Configure ~/.gemini/antigravity-cli/settings.json
   agybar theme <name>                   Set persistent theme
-  agybar style <style>                  Set persistent style (minimal | powerline | starship | capsule | tui)
+  agybar style <style>                  Set persistent style (%s)
   agybar charset <unicode|text>         Set persistent charset
-  agybar bar <blocks|smooth|braille>    Set persistent progress bar style
+  agybar bar <%s>  Set persistent progress bar style
   agybar config                         Show active configuration
   agybar version                        Print version
 
 Flags (override config file & env vars):
   --theme <name>          %s, custom
-  --style <style>         minimal (default), powerline, starship, capsule, tui
+  --style <style>         minimal (default), powerline, starship, badge, capsule, tui
   --charset <charset>     unicode (default), text
-  --bar <style>           blocks (default), smooth, braille
+  --bar <style>           blocks (default), smooth, braille, slider, dots, micro
   --dir-style <style>     short (default), basename, fish, full
   --config <path>         Custom config file path
   --settings <path>       Custom agy settings.json path (for setup)
@@ -481,7 +501,8 @@ Environment Variables:
   AGYBAR_CHARSET          Override charset
   AGYBAR_BAR_STYLE        Override progress bar style
   AGYBAR_DIR_STYLE        Override directory display style
+  AGYBAR_COLOR            Force color mode (truecolor | 256)
   AGYBAR_CONFIG           Custom config file path
   AGYBAR_DEBUG=1          Dump raw stdin JSON to /tmp/agybar-last-payload.json
-`, version, strings.Join(theme.Names(), ", "))
+`, version, strings.Join(config.ValidStyles(), " | "), strings.Join(config.ValidBarStyles(), "|"), strings.Join(theme.Names(), ", "))
 }

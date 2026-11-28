@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/smallnest/agybar/internal/config"
 	"github.com/smallnest/agybar/internal/schema"
@@ -133,6 +134,14 @@ func buildLine2Segments(p *schema.Payload, cfg config.Config, th theme.Theme, sy
 			})
 		}
 	}
+	if cfg.ShowPlan {
+		if plan := formatPlanPlain(p, sym); plan != "" {
+			segs = append(segs, segment{
+				text:  plan,
+				color: th.Plan,
+			})
+		}
+	}
 	if sub := formatSubagentsPlain(p, sym); sub != "" {
 		segs = append(segs, segment{
 			text:  sub,
@@ -156,6 +165,9 @@ func buildLine2Segments(p *schema.Payload, cfg config.Config, th theme.Theme, sy
 			text:  sym.sandbox + " sandbox",
 			color: th.Sandbox,
 		})
+	}
+	if modeSeg, ok := formatCycleModeSegment(p.CycleMode, th, sym, false); ok {
+		segs = append(segs, modeSeg)
 	}
 
 	return segs
@@ -186,6 +198,9 @@ func buildCompactSegments(p *schema.Payload, cfg config.Config, th theme.Theme, 
 			text:  st,
 			color: th.State,
 		})
+	}
+	if modeSeg, ok := formatCycleModeSegment(p.CycleMode, th, sym, true); ok {
+		segs = append(segs, modeSeg)
 	}
 
 	return segs
@@ -245,6 +260,15 @@ func renderSegments(segs []segment, style string, padding int, sym symbolSet) st
 
 	case "starship":
 		return renderPowerline(segs, pad, sym, true)
+
+	case "badge":
+		for i, seg := range segs {
+			if i > 0 {
+				b.WriteByte(' ')
+			}
+			writeSegmentBody(&b, seg, pad)
+			b.WriteString(ansiReset)
+		}
 
 	case "capsule":
 		for i, seg := range segs {
@@ -312,7 +336,7 @@ func formatContextSegment(p *schema.Payload, cfg config.Config, th theme.Theme, 
 	bar := ProgressBarOnBg(pct, barWidth, cfg.BarStyle, cfg.Charset, segColor)
 	txt := fmt.Sprintf("%s %s %s%.0f%%%s", sym.context, bar, ansiBoldOn, pct, ansiBoldOff)
 	if !compact && p.ContextWindow != nil && p.ContextWindow.ContextWindowSize > 0 {
-		used := p.ContextWindow.TotalInputTokens + p.ContextWindow.TotalOutputTokens
+		used := p.ContextWindow.EffectiveUsedTokens()
 		if used > 0 {
 			txt += fmt.Sprintf(" (%s/%s)", formatCount(used), formatCount(p.ContextWindow.ContextWindowSize))
 		}
@@ -342,6 +366,30 @@ type quotaEntry struct {
 	match  bool
 }
 
+func bucketMatchesModel(bucketKeyLower, modelHintLower string) bool {
+	if modelHintLower == "" {
+		return false
+	}
+	for _, token := range []string{"gemini", "claude", "gpt", "pro", "flash", "neon", "opus", "sonnet", "haiku"} {
+		if strings.Contains(bucketKeyLower, token) && strings.Contains(modelHintLower, token) {
+			return true
+		}
+	}
+	for _, token := range []string{"claude", "sonnet", "opus", "haiku", "gpt", "openai", "codex"} {
+		if strings.Contains(modelHintLower, token) {
+			return strings.Contains(bucketKeyLower, "3p") ||
+				strings.Contains(bucketKeyLower, "claude") ||
+				strings.Contains(bucketKeyLower, "gpt")
+		}
+	}
+	for _, token := range []string{"gemini", "neon", "flash", "orchestrator"} {
+		if strings.Contains(modelHintLower, token) {
+			return strings.Contains(bucketKeyLower, "gemini")
+		}
+	}
+	return false
+}
+
 func collectQuotaEntries(p *schema.Payload, maxBuckets int) []quotaEntry {
 	if len(p.Quota) == 0 {
 		return nil
@@ -366,17 +414,15 @@ func collectQuotaEntries(p *schema.Payload, maxBuckets int) []quotaEntry {
 		reset := ""
 		if b.ResetInSeconds != nil && *b.ResetInSeconds > 0 {
 			reset = formatDuration(*b.ResetInSeconds)
-		}
-		kl := strings.ToLower(k)
-		matched := false
-		if modelHint != "" {
-			for _, token := range []string{"gemini", "claude", "gpt", "pro", "flash", "neon", "opus", "sonnet"} {
-				if strings.Contains(kl, token) && strings.Contains(modelHint, token) {
-					matched = true
-					break
+		} else if b.ResetTime != "" {
+			if t, err := time.Parse(time.RFC3339, b.ResetTime); err == nil {
+				if secs := int64(time.Until(t).Seconds()); secs > 0 {
+					reset = formatDuration(secs)
 				}
 			}
 		}
+		kl := strings.ToLower(k)
+		matched := bucketMatchesModel(kl, modelHint)
 		entries = append(entries, quotaEntry{
 			name:   shortBucketName(k),
 			remPct: remPct,
@@ -423,6 +469,14 @@ func formatQuotaPlain(p *schema.Payload, sym symbolSet, maxBuckets int, compact 
 	return sym.quota + " " + strings.Join(parts, " "+sym.dot+" ")
 }
 
+func formatPlanPlain(p *schema.Payload, sym symbolSet) string {
+	tier := strings.TrimSpace(p.PlanTier)
+	if tier == "" {
+		return ""
+	}
+	return sym.plan + " " + tier
+}
+
 func formatStatePlain(state string, sym symbolSet, compact bool) string {
 	s := strings.ToLower(strings.TrimSpace(state))
 	if s == "" {
@@ -433,6 +487,46 @@ func formatStatePlain(state string, sym symbolSet, compact bool) string {
 		return icon
 	}
 	return icon + " " + s
+}
+
+func cycleModeInfo(mode string, sym symbolSet, compact bool) (icon, label, kind string, ok bool) {
+	raw := strings.ToLower(strings.TrimSpace(mode))
+	if raw == "" {
+		return "", "", "", false
+	}
+	norm := strings.NewReplacer("_", "-", " ", "-").Replace(raw)
+	switch norm {
+	case "plan":
+		return sym.modePlan, "plan", "plan", true
+	case "auto":
+		return sym.modeAuto, "auto", "auto", true
+	case "accept-edits":
+		if compact {
+			return sym.modeEdits, "edits", "edits", true
+		}
+		return sym.modeEdits, "accept-edits", "edits", true
+	case "default":
+		if compact {
+			return "", "", "", false
+		}
+		return sym.modeDefault, "default", "default", true
+	default:
+		if strings.Contains(norm, "bypass") || strings.Contains(norm, "yolo") || strings.Contains(norm, "always") {
+			return sym.modeWarn, norm, "warn", true
+		}
+		return sym.modeDefault, norm, "default", true
+	}
+}
+
+func formatCycleModeSegment(mode string, th theme.Theme, sym symbolSet, compact bool) (segment, bool) {
+	icon, label, kind, ok := cycleModeInfo(mode, sym, compact)
+	if !ok {
+		return segment{}, false
+	}
+	return segment{
+		text:  icon + " " + label,
+		color: th.ModeSegmentColor(kind),
+	}, true
 }
 
 func formatVCSPlain(p *schema.Payload, sym symbolSet) string {
@@ -459,10 +553,7 @@ func formatSubagentsPlain(p *schema.Payload, sym symbolSet) string {
 }
 
 func rawDir(p *schema.Payload) string {
-	if p.Workspace != nil && p.Workspace.CurrentDir != "" {
-		return p.Workspace.CurrentDir
-	}
-	return p.CWD
+	return p.EffectiveDir()
 }
 
 func formatDirPath(dir, style string) string {

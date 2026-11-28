@@ -27,8 +27,8 @@ func TestParseHex(t *testing.T) {
 
 func TestBuiltinThemes(t *testing.T) {
 	names := Names()
-	if len(names) != 18 {
-		t.Fatalf("expected 18 built-in themes, got %d", len(names))
+	if len(names) != 19 {
+		t.Fatalf("expected 19 built-in themes, got %d", len(names))
 	}
 	lightExpected := map[string]bool{
 		"light":           true,
@@ -46,6 +46,9 @@ func TestBuiltinThemes(t *testing.T) {
 		if !Exists(n) {
 			t.Errorf("Exists(%q) = false", n)
 		}
+		if canonical, ok := ResolveName(n); !ok || canonical != n {
+			t.Errorf("ResolveName(%q) = (%q, %v), want (%q, true)", n, canonical, ok, n)
+		}
 		th := Get(n)
 		if th.Name != n {
 			t.Errorf("Get(%q).Name = %q", n, th.Name)
@@ -59,8 +62,14 @@ func TestBuiltinThemes(t *testing.T) {
 			darkCount++
 		}
 	}
-	if lightCount != 8 || darkCount != 10 {
-		t.Errorf("expected 8 light and 10 dark themes, got light=%d dark=%d", lightCount, darkCount)
+	if lightCount != 8 || darkCount != 11 {
+		t.Errorf("expected 8 light and 11 dark themes, got light=%d dark=%d", lightCount, darkCount)
+	}
+	if canonical, ok := ResolveName(" Everforest "); !ok || canonical != "everforest" {
+		t.Errorf("ResolveName(' Everforest ') = (%q, %v), want ('everforest', true)", canonical, ok)
+	}
+	if canonical, ok := ResolveName("nonexistent"); ok || canonical != "" {
+		t.Errorf("ResolveName('nonexistent') = (%q, %v), want ('', false)", canonical, ok)
 	}
 	if !Exists("custom") {
 		t.Error("expected custom to be recognized by Exists")
@@ -88,11 +97,13 @@ func TestThemeContrastAndTuiLegibility(t *testing.T) {
 			{"ContextCritical", th.ContextCritical},
 			{"Tokens", th.Tokens},
 			{"Quota", th.Quota},
+			{"Plan", th.Plan},
 			{"State", th.State},
 			{"Subagents", th.Subagents},
 			{"Tasks", th.Tasks},
 			{"Artifacts", th.Artifacts},
 			{"Sandbox", th.Sandbox},
+			{"Mode", th.Mode},
 		}
 		for _, item := range allSegs {
 			if dist := ColorDistance(item.seg.Fg, item.seg.Bg); dist < 80 {
@@ -115,6 +126,8 @@ func TestThemeContrastAndTuiLegibility(t *testing.T) {
 			{"State", th.State},
 			{"Tokens", th.Tokens},
 			{"Quota", th.Quota},
+			{"Plan", th.Plan},
+			{"Mode", th.Mode},
 		}
 		for _, item := range primarySegs {
 			resolved := th.TuiFg(item.seg)
@@ -159,11 +172,19 @@ func TestApplyOverrides(t *testing.T) {
 	overridden := ApplyOverrides(base, map[string]SegmentOverride{
 		"model":   {Bg: "#112233", Fg: "#abcdef", Bold: &bold},
 		"context": {Bg: "invalid", Fg: "#00ff00"},
+		"mode":    {Bg: "#223344", Fg: "#fedcba"},
+		"plan":    {Bg: "#334455", Fg: "#eeeeee"},
 	})
 	if overridden.Model.Bg != (RGB{0x11, 0x22, 0x33}) || overridden.Model.Fg != (RGB{0xab, 0xcd, 0xef}) || !overridden.Model.Bold {
 		t.Errorf("unexpected model override: %+v", overridden.Model)
 	}
 	if overridden.Context.Bg != base.Context.Bg || overridden.Context.Fg != (RGB{0x00, 0xff, 0x00}) {
 		t.Errorf("unexpected context override: %+v", overridden.Context)
+	}
+	if overridden.Mode.Bg != (RGB{0x22, 0x33, 0x44}) || overridden.Mode.Fg != (RGB{0xfe, 0xdc, 0xba}) {
+		t.Errorf("unexpected mode override: %+v", overridden.Mode)
+	}
+	if overridden.Plan.Bg != (RGB{0x33, 0x44, 0x55}) || overridden.Plan.Fg != (RGB{0xee, 0xee, 0xee}) {
+		t.Errorf("unexpected plan override: %+v", overridden.Plan)
 	}
 }

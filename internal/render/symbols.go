@@ -15,6 +15,7 @@ type symbolSet struct {
 	tokOut    string
 	quota     string
 	quotaTui  string
+	plan      string
 	agents    string
 	tasks     string
 	artifacts string
@@ -27,6 +28,12 @@ type symbolSet struct {
 	stateToolUse  string
 	stateError    string
 	stateIdle     string
+
+	modePlan    string
+	modeAuto    string
+	modeEdits   string
+	modeDefault string
+	modeWarn    string
 
 	box boxChars
 }
@@ -55,6 +62,7 @@ var unicodeSymbols = symbolSet{
 	tokOut:    "↓",
 	quota:     "⚡",
 	quotaTui:  "◱",
+	plan:      "★",
 	agents:    "◇",
 	tasks:     "⧖",
 	artifacts: "◈",
@@ -67,6 +75,12 @@ var unicodeSymbols = symbolSet{
 	stateToolUse:  "⚙",
 	stateError:    "✖",
 	stateIdle:     "○",
+
+	modePlan:    "❖",
+	modeAuto:    "»",
+	modeEdits:   "✎",
+	modeDefault: "◇",
+	modeWarn:    "⚠",
 
 	box: boxChars{
 		topLeft:     "╭",
@@ -93,6 +107,7 @@ var textSymbols = symbolSet{
 	tokOut:    "v",
 	quota:     "Q",
 	quotaTui:  "Q",
+	plan:      "*",
 	agents:    "&",
 	tasks:     "T",
 	artifacts: "A",
@@ -105,6 +120,12 @@ var textSymbols = symbolSet{
 	stateToolUse:  "#",
 	stateError:    "!",
 	stateIdle:     "o",
+
+	modePlan:    "P",
+	modeAuto:    ">>",
+	modeEdits:   "E",
+	modeDefault: "D",
+	modeWarn:    "!",
 
 	box: boxChars{
 		topLeft:     "+",

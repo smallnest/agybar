@@ -20,12 +20,12 @@ When the user asks to **enable**, **activate**, or **set up** `agybar`:
 
 ## Common Customization Commands
 - Preview all styles and themes: `agybar preview`
-- Switch theme (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`, `dark`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono`, `custom`): `agybar theme <name>`
-- Switch style (`minimal`, `powerline`, `starship`, `capsule`, `tui`; legacy `pill` aliases `capsule`): `agybar style <style>`
+- Switch theme (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`, `dark`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `everforest`, `mono`, `custom`): `agybar theme <name>`
+- Switch style (`minimal`, `powerline`, `starship`, `badge`, `capsule`, `tui`; legacy `pill` aliases `capsule`): `agybar style <style>`
 - Switch charset (`unicode`, `text`): `agybar charset <mode>`
-- Switch progress bar (`blocks`, `smooth`, `braille`): `agybar bar <bar>`
+- Switch progress bar (`blocks`, `smooth`, `braille`, `slider`, `dots`, `micro`): `agybar bar <bar>`
 - Inspect current config: `agybar config`
 
 ## Inline Flags & Environment Variables
 - CLI flags (override env and config file): `--theme`, `--style`, `--charset`, `--bar`, `--dir-style` (`short` | `basename` | `fish` | `full`), `--config`
-- Environment variables: `AGYBAR_THEME`, `AGYBAR_STYLE`, `AGYBAR_CHARSET`, `AGYBAR_BAR_STYLE`, `AGYBAR_DIR_STYLE`, `AGYBAR_CONFIG`
+- Environment variables: `AGYBAR_THEME`, `AGYBAR_STYLE`, `AGYBAR_CHARSET`, `AGYBAR_BAR_STYLE`, `AGYBAR_DIR_STYLE`, `AGYBAR_COLOR` (`truecolor` | `256`), `AGYBAR_CONFIG`

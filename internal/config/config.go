@@ -17,13 +17,14 @@ type SegmentColorConfig struct {
 // Config controls the appearance and enabled modules of agybar.
 type Config struct {
 	Theme      string                        `json:"theme"`            // built-in theme name (e.g. dark, light, catppuccin-latte, ...) or custom
-	Style      string                        `json:"style"`            // minimal | powerline | starship | capsule | tui (pill aliases capsule)
+	Style      string                        `json:"style"`            // minimal | powerline | starship | badge | capsule | tui (pill aliases capsule)
 	Charset    string                        `json:"charset"`          // unicode | text
-	BarStyle   string                        `json:"bar_style"`        // blocks | smooth | braille
+	BarStyle   string                        `json:"bar_style"`        // blocks | smooth | braille | slider | dots | micro
 	DirStyle   string                        `json:"dir_style"`        // short | basename | fish | full
 	Padding    *int                          `json:"padding,omitempty"`
 	ShowTokens bool                          `json:"show_tokens"`      // show ↑in ↓out token counters
 	ShowQuota  bool                          `json:"show_quota"`       // show model quota buckets
+	ShowPlan   bool                          `json:"show_plan"`        // show subscription plan tier
 	ShowSecond bool                          `json:"show_second"`      // allow 2-line layout on wide terminals
 	CompactAt  int                           `json:"compact_at"`       // collapse to 1-line when terminal_width < CompactAt
 	Colors     map[string]SegmentColorConfig `json:"colors,omitempty"` // custom or per-segment hex color overrides
@@ -41,6 +42,7 @@ func Default() Config {
 		Padding:    &pad,
 		ShowTokens: true,
 		ShowQuota:  true,
+		ShowPlan:   true,
 		ShowSecond: true,
 		CompactAt:  88,
 	}
@@ -59,7 +61,7 @@ func (c Config) EffectivePadding() int {
 
 // ValidStyles returns supported visual style names in display order.
 func ValidStyles() []string {
-	return []string{"minimal", "powerline", "starship", "capsule", "tui"}
+	return []string{"minimal", "powerline", "starship", "badge", "capsule", "tui"}
 }
 
 // ValidCharsets returns supported character set modes.
@@ -69,7 +71,7 @@ func ValidCharsets() []string {
 
 // ValidBarStyles returns supported progress bar styles.
 func ValidBarStyles() []string {
-	return []string{"blocks", "smooth", "braille"}
+	return []string{"blocks", "smooth", "braille", "slider", "dots", "micro"}
 }
 
 // ValidDirStyles returns supported directory formatting styles.
@@ -86,6 +88,8 @@ func NormalizeStyle(s string) (string, bool) {
 		return "powerline", true
 	case "starship":
 		return "starship", true
+	case "badge":
+		return "badge", true
 	case "capsule", "pill":
 		return "capsule", true
 	case "tui":
@@ -93,6 +97,17 @@ func NormalizeStyle(s string) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+// NormalizeBarStyle validates a progress bar style name.
+func NormalizeBarStyle(s string) (string, bool) {
+	key := strings.ToLower(strings.TrimSpace(s))
+	for _, valid := range ValidBarStyles() {
+		if key == valid {
+			return valid, true
+		}
+	}
+	return "", false
 }
 
 // NormalizeCharset validates a charset name.
@@ -178,9 +193,8 @@ func LoadFrom(configPath string) Config {
 		}
 	}
 	if v := strings.TrimSpace(os.Getenv("AGYBAR_BAR_STYLE")); v != "" {
-		switch strings.ToLower(v) {
-		case "blocks", "smooth", "braille":
-			cfg.BarStyle = strings.ToLower(v)
+		if norm, ok := NormalizeBarStyle(v); ok {
+			cfg.BarStyle = norm
 		}
 	}
 	if v := strings.TrimSpace(os.Getenv("AGYBAR_DIR_STYLE")); v != "" {
@@ -214,10 +228,9 @@ func normalizeDefaults(cfg *Config) {
 	} else {
 		cfg.Charset = "unicode"
 	}
-	switch strings.ToLower(strings.TrimSpace(cfg.BarStyle)) {
-	case "blocks", "smooth", "braille":
-		cfg.BarStyle = strings.ToLower(strings.TrimSpace(cfg.BarStyle))
-	default:
+	if norm, ok := NormalizeBarStyle(cfg.BarStyle); ok {
+		cfg.BarStyle = norm
+	} else {
 		cfg.BarStyle = "blocks"
 	}
 	if norm, ok := NormalizeDirStyle(cfg.DirStyle); ok {

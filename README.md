@@ -28,13 +28,13 @@
 ## Features
 
 - **Zero dependencies, millisecond startup** — Single static Go binary; renders in milliseconds without slowing down `agy`.
-- **5 visual styles** (inspired by [`claude-powerline`](https://github.com/Owloops/claude-powerline) & [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline)) — `minimal` (default, contiguous colored blocks), `powerline` (slanted `` arrows), `starship` (rounded `…` outer caps with `` inner arrows), `capsule` (rounded `…` pills; legacy `pill` alias supported), and `tui` (bordered multi-row dashboard panel).
-- **18 built-in 24-bit TrueColor themes + `custom`** — Light themes: `light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`; Dark themes: `dark` (default), `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono`, plus per-segment `#RRGGBB` hex overrides via `colors`.
+- **6 visual styles** (inspired by [`claude-powerline`](https://github.com/Owloops/claude-powerline) & [Starship `catppuccin-powerline`](https://starship.rs/presets/catppuccin-powerline)) — `minimal` (default, contiguous colored blocks), `powerline` (slanted `` arrows), `starship` (rounded `…` outer caps with `` inner arrows), `badge` (universal space-separated colored badges, no Nerd Font required), `capsule` (rounded `…` pills; legacy `pill` alias supported), and `tui` (bordered multi-row dashboard panel).
+- **19 built-in 24-bit TrueColor themes + `custom`** — Light themes: `light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`; Dark themes: `dark` (default), `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `everforest`, `mono`, plus per-segment `#RRGGBB` hex overrides via `colors` and automatic 256-color fallback on macOS Apple Terminal.
 - **Unicode & ASCII charsets** — `unicode` (default) or `text` (`--charset=text` for terminals without Nerd Fonts/Unicode glyphs).
-- **3 progress bar styles** — `blocks` (`▰▱`), `smooth` (`━╸─`), and `braille` (`⣿⣤⣀`) with automatic warning (`≥75%`) and critical (`≥90%` + `→ /compact`) context segment transitions.
+- **6 progress bar styles** — `blocks` (`▰`), `smooth` (`━╸─`), `braille` (`⣿⣤⣀`), `slider` (`──•──`), `dots` (`•`), and `micro` (`▪`) with automatic warning (`≥75%`) and critical (`≥90%` + `→ /compact`) context segment transitions.
 - **Responsive layout** — Uses `terminal_width` to render 2 spacious lines on wide terminals and automatically collapse to 1 compact line on narrow panes (`<88` columns).
 - **Override priority** — `CLI flags > Environment variables > Config file > Defaults`.
-- **Rich `agy` telemetry** — Workspace directory (`short` / `basename` / `fish` / `full`), Git branch/dirty status, model & effort level, context window usage & token counters (`↑in ↓out`), model quota buckets with reset countdowns, agent state, active subagents, background tasks, artifacts, and sandbox indicator.
+- **Rich `agy` statusline data** — Local stdin statusLine JSON (no network telemetry): workspace directory (`short` / `basename` / `fish` / `full`), Git branch/dirty status (with local Git fallback), model & effort level, context window usage & token counters (`↑in ↓out`), model quota buckets with reset countdowns, subscription plan tier (`plan_tier`), agent state, active subagents, background tasks, artifacts, sandbox indicator, and execution mode (`plan` / `auto` / `accept-edits`).
 
 ---
 
@@ -95,12 +95,12 @@ agybar setup
 
 | Command / Flag | Description |
 | :--- | :--- |
-| `agybar preview` | Preview all 5 styles, all 18 themes, high-usage warnings, and compact mode |
+| `agybar preview` | Preview all 6 styles, all 19 themes, 6 bar styles, high-usage warnings, and compact mode |
 | `agybar setup` | Automatically configure `~/.gemini/antigravity-cli/settings.json` (`--settings`, `--bin`) |
-| `agybar theme <name>` | Persist theme: light (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`), dark (`dark`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `mono`), or `custom` |
-| `agybar style <style>` | Persist style: `minimal`, `powerline`, `starship`, `capsule` (or `pill`), `tui` |
+| `agybar theme <name>` | Persist theme: light (`light`, `catppuccin-latte`, `ayu-light`, `rose-pine-dawn`, `tokyo-night-day`, `gruvbox-light`, `solarized-light`, `pastel-light`), dark (`dark`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin`, `nord`, `tokyo-night`, `rose-pine`, `gruvbox`, `everforest`, `mono`), or `custom` |
+| `agybar style <style>` | Persist style: `minimal`, `powerline`, `starship`, `badge`, `capsule` (or `pill`), `tui` |
 | `agybar charset <mode>` | Persist charset: `unicode` or `text` |
-| `agybar bar <style>` | Persist progress bar: `blocks`, `smooth`, `braille` |
+| `agybar bar <style>` | Persist progress bar: `blocks`, `smooth`, `braille`, `slider`, `dots`, `micro` |
 | `agybar config` | Show active configuration and config file path |
 | `agybar --theme=... --style=...` | Override theme/style/charset/bar/dir-style/config inline (`--flag=val` or `--flag val`) |
 
@@ -112,6 +112,7 @@ export AGYBAR_STYLE="powerline"
 export AGYBAR_CHARSET="unicode"
 export AGYBAR_BAR_STYLE="blocks"
 export AGYBAR_DIR_STYLE="short"     # short | basename | fish | full
+export AGYBAR_COLOR="truecolor"     # truecolor | 256 (auto-fallback on Apple Terminal)
 export AGYBAR_CONFIG="/path/to/config.json"
 ```
 
@@ -129,6 +130,7 @@ Settings are persisted at `~/.config/agybar/config.json` (respects `XDG_CONFIG_H
   "padding": 1,
   "show_tokens": true,
   "show_quota": true,
+  "show_plan": true,
   "show_second": true,
   "compact_at": 88,
   "colors": {
