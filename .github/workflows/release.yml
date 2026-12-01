@@ -91,3 +91,6 @@ jobs:
               --generate-notes \
               dist/*.tar.gz dist/checksums.txt install.sh
           fi
+          # A pre-existing draft release is invisible to /releases/latest and its
+          # assets stay private, so always finish by publishing it.
+          gh release edit "$TAG" --draft=false --latest

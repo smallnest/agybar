@@ -201,6 +201,15 @@ esac
 
 latest_version() {
 	if command -v curl >/dev/null 2>&1; then
+		# Prefer the API: the HTML redirect below is edge-cached and can report a
+		# stale tag for several minutes right after a release is published.
+		tag=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null |
+			sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' |
+			head -n 1) || true
+		if [ -n "$tag" ]; then
+			printf '%s\n' "$tag"
+			return 0
+		fi
 		url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest") || return 1
 		case "$url" in
 		*/releases/tag/*)
